@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.14.3</title>
+<title>VP Vet Clinic Management System · v2.14.4</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -746,7 +746,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 </style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.3</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.4</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -8982,6 +8982,41 @@ function ownerMergeApply(merge){
   if(ch){persist();renderAll();autoSave();toast(`รวมข้อมูลเจ้าของแล้ว · อัปเดตสัตว์ตัวอื่น ${ch} ตัว`)}
  }
 }
+
+/* ================= v2.14.4 · ติดตั้งในคอมและอัปเดตอัตโนมัติจาก GitHub Pages =================
+   - sw.js : เปิดโปรแกรมแล้วดึงเวอร์ชันล่าสุดก่อนเสมอ · ไม่มีเน็ตก็เปิดจากสำเนาในเครื่อง
+   - ระหว่างเปิดค้างไว้ จะตรวจเวอร์ชันใหม่ทุก 20 นาที และเมื่อกลับมาที่หน้าต่างโปรแกรม แล้วขึ้นแถบแจ้งให้กดอัปเดต */
+const APP_VER='2.14.4';
+(()=>{
+ if(!/^https?:$/.test(location.protocol))return;
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+ const st=document.createElement('style');st.textContent=`#updBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#123a4c;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);font-size:14px}
+ #updBar button{border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}#updBar .go{background:#f6a53a;color:#222;font-weight:700}#updBar .no{background:rgba(255,255,255,.18);color:#fff}`;document.head.appendChild(st);
+ let shown=false,busy=false,dismissed='';
+ async function check(){
+  if(busy||shown||document.hidden)return;busy=true;
+  try{
+   const r=await fetch(location.pathname+(location.pathname.endsWith('/')?'':'')+'?v='+Date.now(),{cache:'no-store'});
+   if(!r.ok)return;const t=await r.text(),m=t.match(/const APP_VER='([^']+)'/);
+   if(m&&m[1]!==APP_VER&&m[1]!==dismissed)showBar(m[1]);
+  }catch(e){}finally{busy=false}
+ }
+ function showBar(v){
+  shown=true;const d=document.createElement('div');d.id='updBar';
+  d.innerHTML=`<span>🔄 มีโปรแกรมเวอร์ชันใหม่ <b>v${v}</b> (ตอนนี้ v${APP_VER})</span><button class="go" onclick="appUpdateNow()">อัปเดตเลย</button><button class="no" onclick="appUpdateLater('${v}')">ไว้ทีหลัง</button>`;
+  document.body.appendChild(d);
+ }
+ window.appUpdateNow=async()=>{
+  try{persist(false)}catch(e){}
+  try{if(typeof autoSave==='function')await autoSave()}catch(e){}
+  try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+  try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update()))}catch(e){}
+  location.reload();
+ };
+ window.appUpdateLater=v=>{dismissed=v;shown=false;$('updBar')?.remove()};
+ setTimeout(check,8000);setInterval(check,20*60*1000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(check,1500)});
+})();
 </script>
 </body>
 </html>
