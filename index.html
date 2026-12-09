@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.14.1</title>
+<title>VP Vet Clinic Management System · v2.14.2</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -735,9 +735,18 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 @media print{.slip.dhdoc{width:auto}}
 .appt-hidden{opacity:.72;background:repeating-linear-gradient(135deg,transparent 0 10px,#f3f5f8 10px 20px)}.chip.chip-hid{background:#eceff3;color:#4a5b70}
 </style>
+<style>
+/* v2.14.2 */
+.pt-edit{margin-left:14px;padding:6px 12px;font-size:13px;border-radius:999px;align-self:center;white-space:nowrap}
+.pt-head h2 .pt-edit{font-weight:600}
+@media (max-width:600px){.pt-edit{margin-left:8px;padding:5px 10px}}
+.inv-sort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;margin:-3px -8px;border-radius:7px;font-weight:inherit;color:inherit;white-space:nowrap}
+.inv-sort:hover{background:rgba(0,0,0,.06)}.inv-sort:focus-visible{outline:2px solid #2b7bb9}
+.inv-sort .ar{font-size:11px;opacity:.45}.inv-sort.on{color:#14608a}.inv-sort.on .ar{opacity:1}
+</style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.1</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.2</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -4178,7 +4187,7 @@ function ageText(bd){
  if(m<1){const d=Math.floor((n-b)/86400000);return `${d} วัน`}
  return [y?`${y} ปี`:'',mo?`${mo} เดือน`:''].filter(Boolean).join(' ');
 }
-function patientHeadHTML(p){return `<div class="pt-head"><div><h2 style="margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 0">${esc(p.animal)}&nbsp;<span class="muted">${esc(p.patientId)}</span>${petAvatarHTML(p)}</h2><div class="muted">${esc(p.species)}${p.breed?' / '+esc(p.breed):''}${p.color?' · สี/ตำหนิ: '+esc(p.color):''}</div></div><div class="vact"><button class="btn secondary" onclick="printPetCard(${p.id})">🐾 บัตรประจำตัวสัตว์</button><button class="btn secondary" onclick="openLabHistory(${p.id})">🧪 ผลแลป${labs.some(o=>o.patientId===p.id)?` (${labs.filter(o=>o.patientId===p.id).length})`:''}</button><button class="btn secondary" onclick="openPatientModal(${p.id})">✏️ แก้ไขข้อมูลทะเบียน</button></div></div>
+function patientHeadHTML(p){return `<div class="pt-head"><div><h2 style="margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 0">${esc(p.animal)}&nbsp;<span class="muted">${esc(p.patientId)}</span>${petAvatarHTML(p)}<button class="btn secondary pt-edit" onclick="openPatientModal(${p.id})" title="แก้ไขข้อมูลทะเบียนสัตว์และเจ้าของ">✏️ แก้ไขข้อมูล</button></h2><div class="muted">${esc(p.species)}${p.breed?' / '+esc(p.breed):''}${p.color?' · สี/ตำหนิ: '+esc(p.color):''}</div></div><div class="vact"><button class="btn secondary" onclick="printPetCard(${p.id})">🐾 บัตรประจำตัวสัตว์</button><button class="btn secondary" onclick="openLabHistory(${p.id})">🧪 ผลแลป${labs.some(o=>o.patientId===p.id)?` (${labs.filter(o=>o.patientId===p.id).length})`:''}</button></div></div>
  <div class="pt-facts"><div><span>เพศ</span>${esc(p.sex||'ไม่ระบุ')}</div><div><span>อายุ</span>${p.birthEst&&p.birthDate?'≈ ':''}${esc(ageText(p.birthDate))}${p.birthEst&&p.birthDate?' <span class="muted" style="font-size:12px">(ประมาณ)</span>':''}</div><div><span>น้ำหนักล่าสุด</span>${p.weight?p.weight+' kg':'-'}</div><div><span>เจ้าของ</span>${esc(ownerName(p.owner))}</div><div><span>โทรศัพท์</span>${esc(p.phone)}</div></div>
  ${(p.owner2||p.phone2)?`<div class="pt-facts"><div><span>เจ้าของสำรอง</span>${esc(ownerName(p.owner2||'-'))}</div><div><span>โทรศัพท์สำรอง</span>${esc(p.phone2||'-')}</div></div>`:''}
  ${p.address?`<p class="muted">ที่อยู่: ${esc(p.address)}</p>`:''}
@@ -5647,14 +5656,33 @@ function pagerBottom(key,pg,fn){
  <span>หน้า <select onchange="setPager('${key}','page',+this.value,'${fn}')">${Array.from({length:pg.pages},(_,i)=>`<option value="${i+1}" ${i+1===pg.page?'selected':''}>${i+1}</option>`).join('')}</select> จาก ${pg.pages}</span>
  <button class="btn secondary" ${pg.page===pg.pages?'disabled':''} onclick="setPager('${key}','page',${pg.page+1},'${fn}')">ถัดไป →</button></div>`;
 }
+/* v2.14.2: เรียงลำดับคลังยา · ค่าเริ่มต้น = ชื่อยา (ก→ฮ / A→Z) แล้วคงเหลือจากมากไปน้อย */
+const INV_SORT_KEY=STORAGE_KEY+'_invsort';
+let invSort=(()=>{try{const o=JSON.parse(localStorage.getItem(INV_SORT_KEY)||'null');if(o&&['name','qty','expiry'].includes(o.key))return o}catch(e){}return {key:'name',dir:'asc'}})();
+const INV_SORT_DEF={name:'asc',qty:'desc',expiry:'asc'};
+function setInvSort(k){invSort=invSort.key===k?{key:k,dir:invSort.dir==='asc'?'desc':'asc'}:{key:k,dir:INV_SORT_DEF[k]};try{localStorage.setItem(INV_SORT_KEY,JSON.stringify(invSort))}catch(e){}pagerState('inv').page=1;renderInventory()}
+function invSorted(rows){
+ const nm=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'th',{numeric:true,sensitivity:'base'}),
+  qt=(a,b)=>totalStock(a)-totalStock(b),
+  ex=(a,b)=>{const x=a.expiry||'',y=b.expiry||'';return x===y?0:!x?1:!y?-1:x<y?-1:1},
+  s=invSort.dir==='asc'?1:-1;
+ return [...rows].sort((a,b)=>{
+  if(invSort.key==='name')return s*nm(a,b)||-qt(a,b)||ex(a,b);
+  if(invSort.key==='qty')return s*qt(a,b)||nm(a,b);
+  const e=ex(a,b);return (!a.expiry||!b.expiry?e:s*e)||nm(a,b)||-qt(a,b);   // ไม่ระบุวันหมดอายุไว้ท้ายเสมอ
+ });
+}
+function invSortBtn(k,label){const on=invSort.key===k,arrow=on?(invSort.dir==='asc'?'▲':'▼'):'⇅';
+ const tip={name:['ก→ฮ / A→Z','ฮ→ก / Z→A'],qty:['มากไปน้อย','น้อยไปมาก'],expiry:['ใกล้หมดอายุก่อน','หมดอายุทีหลังก่อน']}[k][on&&invSort.dir===INV_SORT_DEF[k]?1:0];
+ return `<button type="button" class="inv-sort ${on?'on':''}" onclick="setInvSort('${k}')" title="เรียงตาม${label} · กดเพื่อเรียง${tip}">${label} <span class="ar">${arrow}</span></button>`}
 function renderInventory(){
  const q=($('search')?.value||'').toLowerCase();
- const rows=meds.filter(m=>!q||[m.name,m.generic,m.lot,m.form,m.category].some(v=>String(v||'').toLowerCase().includes(q)));
+ const rows=invSorted(meds.filter(m=>!q||[m.name,m.generic,m.lot,m.form,m.category].some(v=>String(v||'').toLowerCase().includes(q))));
  if(!rows.length){$('inventoryTable').innerHTML='<p class="muted">ไม่พบรายการยาที่ค้นหา</p>';return}
  const pg=pageSlice('inv',rows);
  $('inventoryTable').innerHTML=pagerTop('inv',pg,'renderInventory')+`<div class="table-wrap"><table class="compact" style="margin-top:4px">
  <colgroup><col style="width:26%"><col style="width:16%"><col style="width:20%"><col style="width:19%"><col style="width:10%"><col style="width:9%"></colgroup>
- <tr><th>ยา</th><th>Lot / หมดอายุ</th><th>คงเหลือ</th><th>ราคา</th><th>สถานะ</th><th></th></tr>
+ <tr><th>${invSortBtn('name','ยา')}</th><th>Lot / ${invSortBtn('expiry','หมดอายุ')}</th><th>${invSortBtn('qty','คงเหลือ')}</th><th>ราคา</th><th>สถานะ</th><th></th></tr>
  ${pg.items.map(m=>{const [t,c]=status(m),d=daysTo(m.expiry);
  return `<tr>
   <td><span class="name">${esc(m.name)}</span><span class="sub">${esc(m.generic)}</span><span class="sub">${esc(m.form)} · ${esc(m.category)}</span>${m.indication?`<span class="sub">${esc(m.indication)}</span>`:''}</td>
