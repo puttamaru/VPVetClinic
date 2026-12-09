@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.14.2</title>
+<title>VP Vet Clinic Management System · v2.14.3</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -746,7 +746,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 </style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.2</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.3</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -4288,7 +4288,7 @@ function draftEntryHTML(){
  return `<div class="draft-box">
  <h4 class="col-title">💊 ยาที่ใช้ / จ่ายกลับบ้าน</h4>
  <div class="formgrid">
-  <label class="span2">ค้นหายา / Lot${comboHTML('dmLot','med','','พิมพ์เพื่อค้นหา แล้วเลือกจากรายการ',false)}<div class="stock-hint" id="dmHint"></div></label>
+  <label class="span2">ค้นหายา / Lot${comboHTML('dmLot','medkit','','พิมพ์เพื่อค้นหา แล้วเลือกจากรายการ',false)}<div class="stock-hint" id="dmHint"></div></label>
   <label>ประเภท<select id="dmType" onchange="updateDraftMedForm();focusOralBlank($('dmIns'))"><option value="รักษา">ใช้ในการรักษา</option><option value="จ่ายกลับบ้าน">จ่ายกลับบ้าน</option></select></label>
   <label>จำนวน<input type="number" id="dmQty" step="0.01" min="0.01"></label>
   <label class="span2" id="dmInsWrap" style="display:none">วิธีใช้ยา<input id="dmIns" placeholder="เช่น ครั้งละ 1 เม็ด วันละ 2 ครั้ง หลังอาหาร"></label>
@@ -4313,6 +4313,8 @@ function draftTableHTML(){
 }
 function updateDraftMedForm(){
  if(!$('dmLot'))return;
+ const kk=kitFromVal($('dmLot').value);
+ if(kk){$('dmHint').innerHTML=kitHintHTML(kk);$('dmInsWrap').style.display='none';$('dmNextWrap').style.display='none';if($('dmQty')&&!$('dmQty').value)$('dmQty').value=1;return}
  const m=meds.find(x=>x.id==$('dmLot').value), home=$('dmType').value==='จ่ายกลับบ้าน';
  $('dmInsWrap').style.display=home?'':'none';
  if(!m){$('dmHint').textContent='เลือกยาจากรายการค้นหา';$('dmNextWrap').style.display='none';return}
@@ -4945,8 +4947,9 @@ function renderVisits(){
 }
 
 /* ============ ช่องค้นหาแบบพิมพ์แล้วเลือก (ยา / ผู้ป่วย) ============ */
-const COMBO_ON={dmLot:'updateDraftMedForm',receiveLot:'syncReceiveForm',blPatient:'renderBilling',apFilter:'renderAppointments',mvLot:'updateMedHint',dLot:'updateLotHint',dPatientSelect:'syncDispensePatient',visitPatientFilter:'renderVisits'};
+const COMBO_ON={dmLot:'updateDraftMedForm',receiveLot:'syncReceiveForm',blPatient:'renderBilling',apFilter:'renderAppointments',mvLot:'updateMedHint',dLot:'dispLotPicked',dPatientSelect:'syncDispensePatient',visitPatientFilter:'renderVisits'};
 function comboItems(kind){
+ if(kind==='medkit')return [...comboItems('med'),...kits.map(k=>({v:'kit:'+k.uid,label:'🧰 '+k.name,sub:'ยาชุด · '+(k.items||[]).map(i=>i.name).join(', ')}))];
  if(kind==='med')return meds.map(m=>({v:String(m.id),label:`${m.name}${m.form?` (${m.form})`:''}`,sub:`Lot ${m.lot||'-'} · คงเหลือ ${stockText(m)} · ${m.category}`}));
  if(kind==='vet')return vets.filter(isVetP).map(v=>({v:String(v.id),label:v.name,sub:`ใบประกอบเลขที่ ${v.license}${vetExpired(v)?' · ใบประกอบหมดอายุ':''}`}));
  return patients.map(p=>({v:String(p.id),label:`${p.patientId} | ${p.animal}`,sub:`${ownerName(p.owner)} · ${p.phone} · ${p.species}${p.owner2||p.phone2?` · สำรอง ${p.owner2||''} ${p.phone2||''}`:''}`}));
@@ -4962,7 +4965,7 @@ function comboMatches(id){
  const q=($(id+'_q').value||'').trim().toLowerCase(), kind=$(id+'_q').dataset.kind;
  let items=comboItems(kind);
  // ยาที่หมดแล้วไม่แสดงให้เลือก (ยกเว้นช่องรับยาเข้าคลัง ที่ต้องเลือกยาที่หมดเพื่อเติมสต็อก)
- if(kind==='med'&&!MED_SHOW_EMPTY.includes(id))items=items.filter(it=>{const m=meds.find(x=>String(x.id)===it.v);return m&&totalStock(m)>0});
+ if((kind==='med'||kind==='medkit')&&!MED_SHOW_EMPTY.includes(id))items=items.filter(it=>it.v.startsWith('kit:')||(()=>{const m=meds.find(x=>String(x.id)===it.v);return m&&totalStock(m)>0})());
  if(!q)return items.slice(0,30);
  return items.filter(it=>(it.label+' '+it.sub).toLowerCase().includes(q)).slice(0,30);
 }
@@ -4994,9 +4997,10 @@ function comboBlur(id){setTimeout(()=>{
   else{$(id).value='';q.value='';const f=COMBO_ON[id];if(f&&window[f])window[f]()}}
  comboClose(id);},160)}
 function mountCombo(boxId,id,kind,required=true,ph){if($(boxId)&&!$(id))$(boxId).innerHTML=comboHTML(id,kind,'',ph||undefined,required)}
+function dispLotPicked(){updateLotHint();syncDispenseType()}
 function updateLotHint(){
  [['dLot','dHint']].forEach(([lot,hint])=>{
-  const el=$(hint);if(!el)return;const m=meds.find(x=>x.id==$(lot)?.value);
+  const el=$(hint);if(!el)return;const kk=kitFromVal($(lot)?.value);if(kk){el.innerHTML=kitHintHTML(kk);return}const m=meds.find(x=>x.id==$(lot)?.value);
   el.innerHTML=m?`หน่วยที่บันทึก: <b>${esc(doseUnit(m))}</b> · คงเหลือ ${stockText(m)}${isInjectable(m)?' · ยาฉีดแบ่งใช้ได้':''}${m.indication?`<br>สรรพคุณ: ${esc(m.indication)}`:''}${m.advice?`<br>คำแนะนำ: ${esc(m.advice)}`:''}`:'';
   if(m&&$('dInstruction')&&$('dType')?.value!=='รักษา')fillOralInstruction($('dInstruction'),m);
  });
@@ -5694,14 +5698,14 @@ function renderInventory(){
 }
 function renderSelects(){
  mountCombo('receiveLotBox','receiveLot','med');
- mountCombo('dLotBox','dLot','med');updateLotHint();
+ mountCombo('dLotBox','dLot','medkit');updateLotHint();
 }
 function populatePatientSelects(){
  mountCombo('dPatientSelectBox','dPatientSelect','patient');
  mountCombo('visitPatientFilterBox','visitPatientFilter','patient',false,'พิมพ์ชื่อสัตว์หรือรหัสเพื่อกรอง');
 }
 function renderTransactions(){const pg=pageSlice('tx',tx);$('transactionTable').innerHTML=tx.length?pagerTop('tx',pg,'renderTransactions')+`<table class="compact"><tr><th>วันเวลา</th><th>ประเภท</th><th>ยา</th><th>Lot</th><th>จำนวน</th><th>หมายเหตุ</th></tr>${pg.items.map(t=>`<tr><td>${esc(t.date)}</td><td>${String(t.type).startsWith('ปรับลด')?`<span class="badge danger">${esc(t.type)}</span>`:esc(t.type)}</td><td>${esc(t.medicine)}</td><td>${esc(t.lot)}</td><td>${t.qty} ${esc(t.unit||'')}</td><td>${esc(t.note||'')}</td></tr>`).join('')}</table>`+pagerBottom('tx',pg,'renderTransactions'):'ยังไม่มีธุรกรรม'}
-function syncDispenseType(){const home=$('dType').value==='จ่ายกลับบ้าน';if(home)updateLotHint();$('dInsWrap').style.display=home?'':'none';$('dInstruction').required=home&&dispenseMode()!=='sale'}
+function syncDispenseType(){const home=$('dType').value==='จ่ายกลับบ้าน',kit=!!kitFromVal($('dLot')?.value);if(home)updateLotHint();$('dInsWrap').style.display=home&&!kit?'':'none';$('dInstruction').required=home&&!kit&&dispenseMode()!=='sale'}
 function medRecords(){
  return [...dispenses.map((r,i)=>({r,kind:'d',idx:i})),...treatments.map((r,i)=>({r,kind:'t',idx:i}))]
   .sort((a,b)=>String(b.r.date).localeCompare(String(a.r.date)));
@@ -8780,7 +8784,8 @@ function kitDrugInfo(name){
  return {exists:!!L.length,unit:lot?doseUnit(lot):'',stock:round3(ok.reduce((a,m)=>a+totalStock(m),0)),lot};
 }
 // แตกยาชุด n ชุด เป็นรายการยาราย Lot · used(m)=จำนวนที่อยู่ในรายการแล้ว · extra(m)=จำนวนที่คืนเข้าคลังก่อน (ตอนแก้ไขการรักษา)
-function kitExpand(k,n=1,used=()=>0,extra=()=>0){
+function kitExpand(k,n=1,used=()=>0,extra=()=>0,type='รักษา'){
+ const home=type==='จ่ายกลับบ้าน';
  const t=todayStr(),lines=[],miss=[];
  for(const it of (k.items||[])){
   let need=round3((+it.qty||0)*n);if(!(need>0))continue;
@@ -8788,7 +8793,7 @@ function kitExpand(k,n=1,used=()=>0,extra=()=>0){
    .map(m=>({m,avail:round3(totalStock(m)+extra(m)-used(m)-lines.filter(l=>l.m===m).reduce((a,l)=>a+l.qty,0))}))
    .filter(x=>x.avail>1e-9).sort((a,b)=>String(a.m.expiry||'9999').localeCompare(String(b.m.expiry||'9999')));
   for(const L of lots){if(need<=1e-9)break;const q=round3(Math.min(need,L.avail));
-   lines.push({m:L.m,qty:q,type:it.type==='จ่ายกลับบ้าน'?'จ่ายกลับบ้าน':'รักษา',instruction:it.instruction||''});need=round3(need-q)}
+   lines.push({m:L.m,qty:q,type:home?'จ่ายกลับบ้าน':'รักษา',instruction:home?(it.instruction||''):''});need=round3(need-q)}
   if(need>1e-9)miss.push(meds.some(m=>m.name===it.name)?`${it.name} ขาด ${need} ${it.unit||''}`.trim():`${it.name} (ไม่มีในคลังยา)`);
  }
  if(miss.length)return {err:'ยาในคลังไม่พอสำหรับยาชุด "'+k.name+'": '+miss.join(', '),miss};
@@ -8804,7 +8809,8 @@ function kitPriceText(k){
  if(k.priceMode==='fixed')return `${baht(k.price)} บาท <span class="muted">(ราคาชุด)</span>`;
  const r=kitExpand(k,1);return r.err?'<span class="muted">ตามราคายาแต่ละตัว</span>':`${baht(r.total)} บาท <span class="muted">(ตามราคายา)</span>`;
 }
-function kitOptionsHTML(){return kits.map(k=>`<option value="${esc(k.uid)}">${esc(k.name)}</option>`).join('')}
+function kitFromVal(v){v=String(v||'');return v.startsWith('kit:')?kits.find(k=>k.uid===v.slice(4)):null}
+function kitHintHTML(k){return `🧰 <b>ยาชุด ${esc(k.name)}</b> · ช่อง "จำนวน" = จำนวนชุด · ประเภทเลือกด้านข้าง<br>`+(k.items||[]).map(i=>`${esc(i.name)} ${+i.qty} ${esc(i.unit||'')}${i.instruction?` <span class="muted">(${esc(i.instruction)})</span>`:''}`).join(' · ')}
 
 /* ---------- แท็บ "ยาชุด" ในหน้าคลังยา ---------- */
 let invTab='meds';
@@ -8832,10 +8838,10 @@ function renderKits(){
  const el=$('kitPanel');if(!el||el.hidden)return;
  const rows=kits.map(k=>{const r=kitExpand(k,1);
   return `<tr><td><b>${esc(k.name)}</b>${k.note?`<span class="sub">${esc(k.note)}</span>`:''}${r.err?`<div class="kit-warn">⚠️ ${esc(r.miss.join(', '))}</div>`:''}</td>
-  <td><div class="kit-items">${(k.items||[]).map(i=>`<span class="chip">${esc(i.name)} ${+i.qty} ${esc(i.unit||'')}${i.type==='จ่ายกลับบ้าน'?' · กลับบ้าน':''}</span>`).join('')}</div></td>
+  <td><div class="kit-items">${(k.items||[]).map(i=>`<span class="chip">${esc(i.name)} ${+i.qty} ${esc(i.unit||'')}${i.instruction?` · ${esc(i.instruction)}`:''}</span>`).join('')}</div></td>
   <td class="money">${kitPriceText(k)}</td>
   <td class="actions"><button class="icon-btn sm" title="แก้ไข" onclick="openKitModal('${esc(k.uid)}')">✏️</button><button class="icon-btn sm" title="ทำสำเนา" onclick="copyKit('${esc(k.uid)}')">📄</button><button class="btn trash" title="ลบ" onclick="deleteKit('${esc(k.uid)}')">🗑</button></td></tr>`}).join('');
- el.innerHTML=`<div class="topline"><div><h3 style="margin:0">🧰 ยาชุด</h3><div class="muted">รวมยาหลายตัวเป็นชุดเดียว เลือกใช้ได้ที่หน้าบันทึกการรักษาและหน้าจำหน่ายยา · ตัดสต็อกยาแต่ละตัวตามที่จัดไว้ในชุด</div></div><button class="btn" onclick="openKitModal()">+ สร้างยาชุด</button></div>
+ el.innerHTML=`<div class="topline"><div><h3 style="margin:0">🧰 ยาชุด</h3><div class="muted">รวมยาหลายตัวเป็นชุดเดียว เลือกใช้ได้จากช่องค้นหายาในหน้าบันทึกการรักษาและหน้าจำหน่ายยา (เลือกประเภทตอนใช้) · ตัดสต็อกยาแต่ละตัวตามที่จัดไว้ในชุด</div></div><button class="btn" onclick="openKitModal()">+ สร้างยาชุด</button></div>
  ${kits.length?`<div class="no-rt"><table class="compact"><tr><th>ชื่อชุด</th><th>ยาในชุด (ต่อ 1 ชุด)</th><th class="money">ราคา / ชุด</th><th></th></tr>${rows}</table></div>`
   :'<p class="muted">ยังไม่มียาชุด · กด "สร้างยาชุด" เช่น ชุดถ่ายพยาธิ ชุดยาหลังทำหมัน ชุดยาโรคผิวหนัง</p>'}`;
 }
@@ -8852,22 +8858,21 @@ function renderKitModal(){
  const rows=D.items.map((it,i)=>{const d=kitDrugInfo(it.name);
   return `<tr><td><input list="kitDrugList" value="${esc(it.name)}" placeholder="พิมพ์ชื่อยา" onchange="kitSetItem(${i},'name',this.value)">${it.name&&!d.exists?'<div class="kit-warn">ไม่พบยานี้ในคลัง</div>':it.name?`<div class="muted" style="font-size:12px">คงเหลือ ${d.stock} ${esc(d.unit)}</div>`:''}</td>
   <td><input type="number" min="0.01" step="any" value="${esc(it.qty)}" oninput="kitSetItem(${i},'qty',this.value,true)"><div class="muted" style="font-size:12px">${esc(d.unit||it.unit||'')}</div></td>
-  <td><select onchange="kitSetItem(${i},'type',this.value)"><option value="รักษา" ${it.type!=='จ่ายกลับบ้าน'?'selected':''}>ใช้ในการรักษา</option><option value="จ่ายกลับบ้าน" ${it.type==='จ่ายกลับบ้าน'?'selected':''}>จ่ายกลับบ้าน</option></select></td>
-  <td>${it.type==='จ่ายกลับบ้าน'?`<input value="${esc(it.instruction||'')}" placeholder="วิธีใช้ (พิมพ์บนฉลาก)" oninput="kitSetItem(${i},'instruction',this.value,true)">`:'<span class="muted">-</span>'}</td>
+  <td><input value="${esc(it.instruction||'')}" placeholder="เช่น ครั้งละ 1 เม็ด วันละ 2 ครั้ง หลังอาหาร" oninput="kitSetItem(${i},'instruction',this.value,true)"></td>
   <td class="actions"><button type="button" class="btn trash" onclick="kitDraft.items.splice(${i},1);renderKitModal()">🗑</button></td></tr>`}).join('');
  $('modalContent').innerHTML=`<div class="kit-ed"><h2 style="margin-top:0">🧰 ${D.uid?'แก้ไขยาชุด':'สร้างยาชุด'}</h2>
  <datalist id="kitDrugList">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <div class="formgrid"><label>ชื่อชุด<input id="kitName" value="${esc(D.name)}" placeholder="เช่น ชุดถ่ายพยาธิสุนัข" oninput="kitDraft.name=this.value"></label>
  <label>หมายเหตุ (ไม่บังคับ)<input value="${esc(D.note||'')}" placeholder="เช่น สำหรับสุนัขน้ำหนัก 5-10 kg" oninput="kitDraft.note=this.value"></label></div>
  <h4 style="margin:14px 0 6px">ยาในชุด (จำนวนต่อ 1 ชุด)</h4>
- <div class="no-rt"><table class="compact"><colgroup><col style="width:32%"><col style="width:12%"><col style="width:22%"><col style="width:28%"><col style="width:6%"></colgroup>
- <tr><th>ยา</th><th>จำนวน</th><th>ประเภท</th><th>วิธีใช้</th><th></th></tr>${rows||'<tr><td colspan="5" class="muted">ยังไม่มียา · กด "+ เพิ่มยา"</td></tr>'}</table></div>
- <button type="button" class="btn secondary" style="margin-top:6px" onclick="kitDraft.items.push({name:'',qty:1,type:'รักษา',instruction:''});renderKitModal()">+ เพิ่มยา</button>
+ <div class="no-rt"><table class="compact"><colgroup><col style="width:32%"><col style="width:14%"><col style="width:44%"><col style="width:10%"></colgroup>
+ <tr><th>ยา</th><th>จำนวน</th><th>วิธีใช้ (พิมพ์บนฉลาก)</th><th></th></tr>${rows||'<tr><td colspan="4" class="muted">ยังไม่มียา · กด "+ เพิ่มยา"</td></tr>'}</table></div>
+ <button type="button" class="btn secondary" style="margin-top:6px" onclick="kitDraft.items.push({name:'',qty:1,instruction:''});renderKitModal()">+ เพิ่มยา</button>
  <h4 style="margin:16px 0 4px">ราคา</h4>
  <div class="kit-price"><label><input type="radio" name="kitPm" ${D.priceMode!=='fixed'?'checked':''} onchange="kitDraft.priceMode='sum';renderKitModal()"> ตามราคายาแต่ละตัว <span class="muted" id="kitRef">(ตอนนี้ ${baht(kitRefTotal())} บาท)</span></label>
  <label><input type="radio" name="kitPm" ${D.priceMode==='fixed'?'checked':''} onchange="kitDraft.priceMode='fixed';renderKitModal()"> ราคาชุดคงที่</label>
  ${D.priceMode==='fixed'?`<label><input type="number" min="0" step=".01" style="width:120px" value="${esc(D.price)}" oninput="kitDraft.price=this.value"> บาท / ชุด</label>`:''}</div>
- <div class="muted" style="font-size:12px">ราคาชุดคงที่: ระบบเฉลี่ยราคาลงยาแต่ละตัวตามสัดส่วนราคาปกติ ยอดรวมเท่ากับราคาชุดพอดี · ตัดสต็อกตามยาแต่ละตัวเสมอ</div>
+ <div class="muted" style="font-size:12px">ประเภทการใช้ (ใช้ในการรักษา / จ่ายกลับบ้าน) เลือกตอนใช้ยาชุดในหน้าบันทึกการรักษาหรือจำหน่ายยา · ราคาชุดคงที่: ระบบเฉลี่ยราคาลงยาแต่ละตัวตามสัดส่วนราคาปกติ ยอดรวมเท่ากับราคาชุดพอดี · ตัดสต็อกตามยาแต่ละตัวเสมอ</div>
  <div class="form-actions"><button class="btn" onclick="saveKit()">💾 บันทึกยาชุด</button><button class="btn secondary" onclick="kitDraft=null;closeModal()">ยกเลิก</button></div></div>`;
 }
 function kitSetItem(i,k,v,quiet){
@@ -8879,13 +8884,12 @@ function saveKit(){
  const D=kitDraft;if(!D)return;
  D.name=String(D.name||'').trim();if(!D.name)return toast('กรุณาตั้งชื่อยาชุด',true);
  if(kits.some(k=>k.uid!==D.uid&&k.name===D.name))return toast('มียาชุดชื่อนี้แล้ว',true);
- const items=D.items.filter(i=>i.name).map(i=>({name:i.name,qty:round3(+i.qty||0),unit:kitDrugInfo(i.name).unit||i.unit||'',type:i.type==='จ่ายกลับบ้าน'?'จ่ายกลับบ้าน':'รักษา',instruction:i.type==='จ่ายกลับบ้าน'?String(i.instruction||'').trim():''}));
+ const items=D.items.filter(i=>i.name).map(i=>({name:i.name,qty:round3(+i.qty||0),unit:kitDrugInfo(i.name).unit||i.unit||'',instruction:String(i.instruction||'').trim()}));
  if(!items.length)return toast('กรุณาเพิ่มยาอย่างน้อย 1 รายการ',true);
  const bad=items.find(i=>!(i.qty>0));if(bad)return toast('กรุณาระบุจำนวนของ '+bad.name,true);
  const unknown=items.filter(i=>!meds.some(m=>m.name===i.name));
  if(unknown.length&&!confirm('ไม่พบยาต่อไปนี้ในคลังยา:\n'+unknown.map(i=>'• '+i.name).join('\n')+'\n\nบันทึกไว้ก่อนหรือไม่? (ใช้ชุดได้เมื่อมียาชื่อนี้ในคลัง)'))return;
  const dup=items.map(i=>i.name).filter((n,i,a)=>a.indexOf(n)!==i);if(dup.length)return toast('มียาซ้ำในชุด: '+[...new Set(dup)].join(', '),true);
- const home=items.find(i=>i.type==='จ่ายกลับบ้าน'&&!i.instruction);if(home&&!confirm(`${home.name} จ่ายกลับบ้านแต่ยังไม่มีวิธีใช้\nบันทึกต่อหรือไม่? (กรอกวิธีใช้ตอนใช้ชุดได้)`))return;
  const price=D.priceMode==='fixed'?round2(+D.price||0):0;
  if(D.priceMode==='fixed'&&!(price>0)&&!confirm('ราคาชุดเป็น 0 บาท ต้องการบันทึกหรือไม่?'))return;
  const rec={name:D.name,note:String(D.note||'').trim(),priceMode:D.priceMode==='fixed'?'fixed':'sum',price,items};
@@ -8897,45 +8901,31 @@ function deleteKit(uid){const k=kits.find(x=>x.uid===uid);if(!k||!confirm(`ล�
  kits=kits.filter(x=>x.uid!==uid);persist();renderAll();autoSave();toast('ลบยาชุดแล้ว')}
 renderAll=(function(o){return function(...a){const r=o(...a);if(invTab==='kits')renderKits();return r}})(renderAll);
 
-/* ---------- ใช้ยาชุดในหน้าบันทึกการรักษา ---------- */
-draftEntryHTML=(function(o){return function(...a){const h=o(...a);
- const box=kits.length?`<div class="kit-add"><label>🧰 ยาชุด<select id="dkKit"><option value="">— เลือกยาชุด —</option>${kitOptionsHTML()}</select></label><label class="kit-n">จำนวนชุด<input id="dkN" type="number" min="1" step="1" value="1"></label><button type="button" class="btn secondary" onclick="addKitToDraft()">🧰 + เพิ่มยาชุด</button></div>`
-  :'<div class="muted" style="font-size:12px;margin:6px 0">🧰 สร้างยาชุดได้ที่ คลังยา › ยาชุด</div>';
- return h.replace('</button>\n <div class="col-title-row">','</button>'+box+'\n <div class="col-title-row">')}})(draftEntryHTML);
-function addKitToDraft(){
- const k=kits.find(x=>x.uid===$('dkKit')?.value),n=Math.max(1,Math.round(+$('dkN')?.value||1));
- if(!k)return toast('กรุณาเลือกยาชุด',true);
- const p=getPatient(carePatientId),r=kitExpand(k,n,m=>draftUsed(m.id),m=>origQty(m.id));
+/* ---------- ใช้ยาชุด: เลือกจากช่องค้นหายาปกติ (🧰) · จำนวน = จำนวนชุด · ประเภทเลือกที่ช่อง "ประเภท" ---------- */
+addDraftMed=(function(o){return function(...a){const k=kitFromVal($('dmLot')?.value);return k?addKitToDraft(k):o(...a)}})(addDraftMed);
+function addKitToDraft(k){
+ const n=Math.max(1,Math.round(+$('dmQty')?.value||1)),type=$('dmType').value;
+ const p=getPatient(carePatientId),r=kitExpand(k,n,m=>draftUsed(m.id),m=>origQty(m.id),type);
  if(r.err)return toast(r.err,true);
  const label=kitLabel(k,n);
- r.lines.forEach(L=>{const m=L.m;draftMeds.push({medId:m.id,medicine:m.name,qty:L.qty,unit:doseUnit(m),type:L.type,instruction:L.type==='จ่ายกลับบ้าน'?L.instruction:'',price:L.price,kit:label,
+ r.lines.forEach(L=>{const m=L.m;draftMeds.push({medId:m.id,medicine:m.name,qty:L.qty,unit:doseUnit(m),type:L.type,instruction:L.instruction,price:L.price,kit:label,
   vaccineNext:'',rk:isVaccine(m)?guessVacKeys(m.name,p?.species,m.generic):undefined})});
  syncExamFee();redrawCare();
  const noIns=r.lines.filter(l=>l.type==='จ่ายกลับบ้าน'&&!l.instruction).length;
- toast(`เพิ่มยาชุด "${label}" ${r.lines.length} รายการ · ${baht(r.total)} บาท`+(noIns?` · กรอกวิธีใช้ของยาจ่ายกลับบ้าน ${noIns} รายการ (กด ✏️)`:''));
+ toast(`เพิ่มยาชุด "${label}" ${r.lines.length} รายการ · ${baht(r.total)} บาท`+(noIns?` · ยาจ่ายกลับบ้าน ${noIns} รายการยังไม่มีวิธีใช้ (กด ✏️ เพื่อกรอก)`:''));
 }
-
-/* ---------- ใช้ยาชุดในหน้าจำหน่ายยา ---------- */
-(()=>{const bt=$('basketTable');if(!bt)return;const panel=bt.closest('.panel');const d=document.createElement('div');d.id='dKitBox';panel.parentNode.insertBefore(d,panel);renderDispKitBox()})();
-function renderDispKitBox(){
- const el=$('dKitBox');if(!el)return;
- el.className=kits.length?'panel':'';
- el.innerHTML=kits.length?`<h3 style="margin-top:0">🧰 เพิ่มยาชุด</h3><div class="kit-add" style="margin:0"><label>ยาชุด<select id="dkKit2"><option value="">— เลือกยาชุด —</option>${kitOptionsHTML()}</select></label><label class="kit-n">จำนวนชุด<input id="dkN2" type="number" min="1" step="1" value="1"></label><button type="button" class="btn secondary" onclick="addKitToBasket()">🧰 + เพิ่มลงรายการจ่ายยา</button></div>
- <div class="muted" style="font-size:12px;margin-top:6px">เลือกผู้ป่วย (หรือโหมดขายยา) และกรอกการวินิจฉัย/ปัญหาด้านบนก่อน</div>`:'';
-}
-renderAll=(function(o){return function(...a){const r=o(...a);const v=$('dkKit2')?.value,n=$('dkN2')?.value;renderDispKitBox();if($('dkKit2')&&v){$('dkKit2').value=v;$('dkN2').value=n}return r}})(renderAll);
-function addKitToBasket(){
- const sale=dispenseMode()==='sale',p=sale?null:getPatient($('dPatientSelect').value),k=kits.find(x=>x.uid===$('dkKit2')?.value),n=Math.max(1,Math.round(+$('dkN2')?.value||1));
- if(!k)return toast('กรุณาเลือกยาชุด',true);
+addToBasket=(function(o){return function(e,...a){const k=kitFromVal($('dLot')?.value);if(!k)return o(e,...a);e.preventDefault();return addKitToBasket(k)}})(addToBasket);
+function addKitToBasket(k){
+ const sale=dispenseMode()==='sale',p=sale?null:getPatient($('dPatientSelect').value),n=Math.max(1,Math.round(+$('dQty')?.value||1)),type=sale?'จ่ายกลับบ้าน':$('dType').value;
  if(!sale&&!p)return toast('กรุณาเลือกผู้ป่วย',true);
- const dx=$('dDiagnosis').value.trim();if(!dx)return toast('กรุณากรอกการวินิจฉัย/ปัญหา ก่อนเพิ่มยาชุด',true);
+ const dx=$('dDiagnosis').value.trim();if(!sale&&!dx)return toast('กรุณากรอกการวินิจฉัย/ปัญหา ก่อนเพิ่มยาชุด',true);
  if(basket.length&&(!!basket[0].sale!==sale||(!sale&&basket[0].patientId!==p.id)))return toast('รายการนี้เป็นของสัตว์อีกตัว กรุณาบันทึกรายการเดิมก่อน',true);
- const r=kitExpand(k,n,m=>basket.filter(b=>b.medId===m.id).reduce((a,b)=>a+b.qty,0));
+ const r=kitExpand(k,n,m=>basket.filter(b=>b.medId===m.id).reduce((a,b)=>a+b.qty,0),()=>0,type);
  if(r.err)return toast(r.err,true);
  const label=kitLabel(k,n);
- r.lines.forEach(L=>{const home=sale||L.type==='จ่ายกลับบ้าน';basket.push({medId:L.m.id,medicine:L.m.name,qty:L.qty,unit:doseUnit(L.m),type:home?'จ่ายกลับบ้าน':'รักษา',instruction:home?L.instruction:'',patientId:p?p.id:null,diagnosis:dx,
+ r.lines.forEach(L=>{basket.push({medId:L.m.id,medicine:L.m.name,qty:L.qty,unit:doseUnit(L.m),type:L.type,instruction:L.instruction,patientId:p?p.id:null,diagnosis:dx,
   sale,buyer:sale?$('dBuyer').value.trim():'',buyerPhone:sale?$('dBuyerPhone').value.trim():'',price:L.price,kit:label})});
- renderBasket();toast(`เพิ่มยาชุด "${label}" ${r.lines.length} รายการ · ${baht(r.total)} บาท`);
+ $('dQty').value='';$('dLot').value='';$('dLot_q').value='';syncDispenseType();updateLotHint();renderBasket();toast(`เพิ่มยาชุด "${label}" ${r.lines.length} รายการ · ${baht(r.total)} บาท`);
 }
 function basketPrice(b){return b.price!=null?b.price:priceFor(meds.find(m=>m.id===b.medId),b.qty).amount}
 
