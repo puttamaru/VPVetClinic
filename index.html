@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.14.0</title>
+<title>VP Vet Clinic Management System · v2.14.1</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -737,7 +737,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 </style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.0</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.14.1</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -5289,7 +5289,10 @@ const BK_KEY=STORAGE_KEY+'_backup';
 const BK_RE=/^vpi_backup_\d{8}_\d{6}\.(xlsx|json)$/;
 let backupCfg=(()=>{try{return {hours:2,keep:6,last:'',...JSON.parse(localStorage.getItem(BK_KEY)||'{}')}}catch(e){return {hours:2,keep:6,last:''}}})();
 let backupDir=null, backupReady=false, backupBusy=false, backupCount=null;
-const DIR_OK='showDirectoryPicker' in window;
+// มือถือ/แท็บเล็ต (Android, iPhone, iPad): Chrome บน Android มีตัวเลือกโฟลเดอร์ แต่ไม่จำสิทธิ์ → ต้องกด "อนุญาต" ทุกครั้งที่เปิด/รีเฟรช
+// จึงไม่ใช้โฟลเดอร์ในเครื่องบนมือถือ ใช้ฐานข้อมูลออนไลน์ (Google Drive ผ่าน Apps Script) แทน
+const MOBILE_OS=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const DIR_OK='showDirectoryPicker' in window&&!MOBILE_OS;
 function saveBackupCfg(){localStorage.setItem(BK_KEY,JSON.stringify(backupCfg))}
 function backupDue(){if(!backupCfg.last)return true;return Date.now()-new Date(backupCfg.last).getTime()>=backupCfg.hours*3600000}
 function nextBackupText(){
@@ -8622,7 +8625,8 @@ async function cloudPublishAppUrl(){
 function cloudHashApi(){try{return new URLSearchParams(location.search).get('api')||new URLSearchParams(location.hash.slice(1)).get('api')||''}catch(e){return ''}}
 function cloudFormHTML(x=''){
  const c=cloudCfg(),dv=getDevice();
- return `<div class="cloud-form">
+ const wasLocal=!isCloud()&&jsonInfoGet().rev;
+ return `${wasLocal?'<div class="duebox" style="margin:10px 0">เครื่องนี้เคยบันทึกลงโฟลเดอร์ในเครื่อง · ตอนเชื่อมต่อถ้าระบบถาม ให้กด <b>ยกเลิก</b> เพื่อรวมข้อมูลที่บันทึกไว้ในเครื่องนี้ขึ้นไปด้วย (กด ตกลง = ใช้ข้อมูลจาก Drive อย่างเดียว)</div>':''}<div class="cloud-form">
  <label>ที่อยู่ Web App (Google Apps Script)<input id="clUrl${x}" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(c.url||cloudHashApi()||localStorage.getItem(STORAGE_KEY+'_moburl')||'')}"></label>
  <label>รหัส PIN<input id="clPin${x}" type="password" inputmode="numeric" autocomplete="off" placeholder="รหัสของสถานพยาบาล"></label>
  <label>ชื่อเครื่องนี้<input id="clDev${x}" maxlength="30" placeholder="เช่น มือถือหมอนุ๊ก" value="${esc(dv.name)}"></label>
