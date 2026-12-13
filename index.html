@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.15.1</title>
+<title>VP Vet Clinic Management System · v2.16.0</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -734,6 +734,11 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 .dhdoc .dh-sign{width:80mm;margin:6mm 0 0 auto;text-align:center;page-break-inside:avoid}.dhdoc .dh-sign .ln{border-bottom:.3mm solid #000;height:15mm}
 @media print{.slip.dhdoc{width:auto}}
 .appt-hidden{opacity:.72;background:repeating-linear-gradient(135deg,transparent 0 10px,#f3f5f8 10px 20px)}.chip.chip-hid{background:#eceff3;color:#4a5b70}
+
+.langtog{display:inline-flex;align-items:center;gap:0;border:1px solid #b9cdd6;border-radius:999px;background:#fff;padding:2px 3px 2px 9px;font-size:13px;color:#456;white-space:nowrap}
+.langtog button{border:0;background:transparent;border-radius:999px;padding:4px 11px;font:inherit;cursor:pointer;color:#456}
+.langtog button.on{background:#176b87;color:#fff;font-weight:600}
+.langtog.lg{margin-left:auto}
 </style>
 <style>
 /* v2.14.2 */
@@ -746,7 +751,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 </style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.15.1</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.16.0</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -812,7 +817,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 
 <section id="appointments" class="page">
 <div class="subtabs" style="margin:0 0 12px"><button class="subtab" onclick="showPage('label')">🏷️ พิมพ์ฉลากยา</button><button class="subtab active" onclick="showPage('appointments')">📅 ใบนัด</button></div>
-<div class="topline"><div><h2>ใบนัด</h2><div class="muted">นัดติดตามการรักษาและนัดฉีดวัคซีนของทุกตัว · นัดวันเดียวกันรวมเป็นใบเดียว</div></div><button class="btn cta" onclick="openApptModal()">📅 ออกใบนัดใหม่</button></div>
+<div class="topline"><div><h2>ใบนัด</h2><div class="muted">นัดติดตามการรักษาและนัดฉีดวัคซีนของทุกตัว · นัดวันเดียวกันรวมเป็นใบเดียว</div></div><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="langhost"></span><button class="btn cta" onclick="openApptModal()">📅 ออกใบนัดใหม่</button></span></div>
 <div class="panel"><div class="formgrid">
 <label>ค้นหาผู้ป่วย (เว้นว่าง = ทั้งหมด)<div id="apFilterBox"></div></label>
 <label>ช่วงเวลา<select id="apRange" onchange="renderAppointments()"><option value="all">ทั้งหมด</option><option value="14" selected>ภายใน 14 วัน</option><option value="30">ภายใน 30 วัน</option><option value="past">เลยกำหนดแล้ว</option></select></label>
@@ -925,7 +930,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 <div class="panel" id="alertsTable"></div>
 <div class="panel"><h3 style="margin-top:0">แนะนำการจัดซื้อยา</h3><div class="muted">คำนวณจากอัตราการใช้เฉลี่ย จุดสั่งซื้อ และยอดคงเหลือ</div><div id="purchaseTable"></div></div></section>
 <section id="docs" class="page"><h2>เอกสาร</h2><div class="subtabs"><button class="subtab active" data-t="consent" onclick="docsTab('consent')">📝 คำรับรองยินยอมผ่าตัด/หัตถการ</button><button class="subtab" data-t="hist" onclick="docsTab('hist')">📋 ประวัติการรักษา</button></div><div id="docsForm" style="margin-top:12px"></div><div id="docsHist" style="margin-top:12px" hidden></div></section>
-<section id="label" class="page"><div class="subtabs" style="margin:0 0 12px"><button class="subtab active" onclick="showPage('label')">🏷️ พิมพ์ฉลากยา</button><button class="subtab" onclick="showPage('appointments')">📅 ใบนัด</button></div><h2>พิมพ์ฉลากยา</h2>
+<section id="label" class="page"><div class="subtabs" style="margin:0 0 12px"><button class="subtab active" onclick="showPage('label')">🏷️ พิมพ์ฉลากยา</button><button class="subtab" onclick="showPage('appointments')">📅 ใบนัด</button></div><div class="topline"><h2 style="margin:0">พิมพ์ฉลากยา</h2><span class="langhost"></span></div>
 <div class="subtabs" id="lblTabs" style="margin-top:14px"><button class="subtab active" data-tab="dispense" onclick="showLabelTab('dispense')">💊 พิมพ์จากจ่ายยากลับบ้าน</button><button class="subtab" data-tab="blank" onclick="showLabelTab('blank')">🏷️ พิมพ์ฉลากเปล่า</button></div>
 <div id="lblDispense"><div class="panel" id="labelPreview" style="margin-top:0"><p>ยังไม่มีฉลาก กรุณาจ่ายยากลับบ้านก่อน</p></div></div>
 <div id="lblBlank" hidden><div class="panel" id="blankLabelPanel" style="margin-top:0"></div></div></section>
@@ -3419,7 +3424,49 @@ var qrcode = function() {
 <script>
 const STORAGE_KEY='vpi_vet_pharmacy_v02';
 const CLINIC_LOCK_DAYS=7;
-const CLINIC_DEFAULT={name:'',no:'',moo:'',soi:'',road:'',subdistrict:'',district:'',province:'',zip:'',phone:'',hours1:'',hours2:'',licenseSetup:'',licenseOperate:'',founder:'',operator:'',editedAt:''};
+
+/* ============ ภาษาเอกสาร (ไทย / English) ============ */
+const LANG_KEY=STORAGE_KEY+'_doclang';
+let docLang=(()=>{try{return localStorage.getItem(LANG_KEY)==='en'?'en':'th'}catch(e){return 'th'}})();
+const EN=()=>docLang==='en';
+const T=(th,en)=>docLang==='en'?en:th;
+const EN_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const EN_MONTHS_L=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const EN_DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function enDate(v){if(!v)return '';const t=new Date(String(v).slice(0,10)+'T00:00');return isNaN(t)?String(v):`${t.getDate()} ${EN_MONTHS[t.getMonth()]} ${t.getFullYear()}`}
+function enDateLong(v){if(!v)return '';const t=new Date(String(v).slice(0,10)+'T00:00');return isNaN(t)?String(v):`${t.getDate()} ${EN_MONTHS_L[t.getMonth()]} ${t.getFullYear()}`}
+const EN_MAP={
+ species:{'สุนัข':'Dog','แมว':'Cat','กระต่าย':'Rabbit','นก':'Bird','หนู':'Rodent','หนูแฮมสเตอร์':'Hamster','เต่า':'Turtle','งู':'Snake','ม้า':'Horse','โค':'Cow','วัว':'Cow','แพะ':'Goat','แกะ':'Sheep','สุกร':'Pig','หมู':'Pig','ไก่':'Chicken','เป็ด':'Duck','ปลา':'Fish','เม่นแคระ':'Hedgehog','ชูก้าร์ไกลเดอร์':'Sugar glider','อื่น ๆ':'Other','อื่นๆ':'Other'},
+ unit:{'เม็ด':'tab','แคปซูล':'cap','ขวด':'bottle','หลอด':'tube','ซอง':'sachet','โดส':'dose','ชิ้น':'pc','ชุด':'set','กล่อง':'box','เข็ม':'shot','ครั้ง':'time','หยด':'drop','ช้อนชา':'tsp','ช้อนโต๊ะ':'tbsp','แผง':'strip','กระป๋อง':'can','ถุง':'bag','อัน':'pc'},
+ appt:{'ติดตามการรักษา':'Follow-up visit','ตรวจซ้ำ / ดูแผล':'Recheck / wound check','ตัดไหม':'Suture removal','ตรวจเลือด / แล็บ':'Blood test / lab','ฉีดวัคซีน':'Vaccination','อื่น ๆ':'Other','นัดฉีดวัคซีน':'Vaccination'},
+ period:{'ช่วงเช้า':'Morning','ช่วงบ่าย':'Afternoon','ช่วงเย็น':'Evening'},
+ proc:{'ทำหมัน':'Spay / neuter','ผ่าตัดก้อนเนื้อ':'Mass removal','ผ่าตัดคลอด':'Cesarean section','ผ่าตัดช่องท้อง':'Abdominal surgery','ขูดหินปูน/ถอนฟัน':'Dental scaling / tooth extraction','ผ่าตัดไส้เลื่อน':'Hernia repair','ผ่าตัดตา':'Eye surgery','ทำแผล/เย็บแผล':'Wound care / suturing'},
+ reason:{'เพื่อผ่าตัดทำหมัน':'To perform sterilization surgery','เพื่อผ่าตัดเอาก้อนเนื้อออก':'To surgically remove a mass','เพื่อผ่าตัดทำคลอด':'To perform a cesarean section','เพื่อรักษามดลูกอักเสบ/มีหนอง':'To treat uterine infection / pyometra','เพื่อผ่าตัดแก้ไขไส้เลื่อน':'To surgically repair a hernia','เพื่อผ่าตัดเอาสิ่งแปลกปลอมออก':'To surgically remove a foreign body','เพื่อขูดหินปูน/ถอนฟัน':'To perform dental scaling / tooth extraction','เพื่อเย็บแผล':'To suture a wound'}
+};
+const enMap=(k,v)=>{if(!EN())return v;const t=String(v||'').trim();return EN_MAP[k][t]||v};
+function enSex(v){if(!EN())return v;const p=sexParts(v);if(p.base==='ไม่ระบุ')return v;return (p.base==='ผู้'?'Male':'Female')+(p.neut?' (neutered)':'')}
+function enAge(v){if(!EN())return v;return String(v||'').replace(/(\d+)\s*ปี/g,(m,n)=>n+(n==1?' yr':' yrs')).replace(/(\d+)\s*เดือน/g,(m,n)=>n+(n==1?' mo':' mos')).replace(/(\d+)\s*วัน/g,(m,n)=>n+(n==1?' day':' days')).replace(/\s+/g,' ').trim()}
+function enUnit(u){return EN()?(EN_MAP.unit[String(u||'').trim()]||u||''):(u||'')}
+function enPeriod(t){if(!EN())return t;return String(t||'').replace(/ช่วง(เช้า|บ่าย|เย็น)/,(m)=>EN_MAP.period[m]||m).replace(/น\.\s*$/,'').trim()}
+// แปลวิธีใช้ยาที่พบบ่อย (ส่วนที่ไม่รู้จักคงเดิม)
+function insEn(t){
+ if(!EN())return t;
+ let x=String(t||'');
+ const rules=[[/รับประทานครั้งละ/g,'Give '],[/ให้ครั้งละ/g,'Give '],[/ครั้งละ/g,'Give '],[/วันละ\s*([\d.\/]+)\s*ครั้ง/g,(m,n)=>`${n} time${n==1?'':'s'} daily`],[/ทุก\s*([\d.\/]+)\s*ชั่วโมง/g,(m,n)=>`every ${n} hours`],[/ทุก\s*([\d.\/]+)\s*ชม\.?/g,(m,n)=>`every ${n} hours`],[/วันเว้นวัน/g,'every other day'],[/สัปดาห์ละ\s*([\d.\/]+)\s*ครั้ง/g,(m,n)=>`${n} time${n==1?'':'s'} weekly`],[/เป็นเวลา\s*([\d.\/]+)\s*วัน/g,(m,n)=>`for ${n} days`],[/ก่อนอาหาร/g,'before food'],[/หลังอาหารทันที/g,'right after food'],[/หลังอาหาร/g,'after food'],[/พร้อมอาหาร/g,'with food'],[/ก่อนนอน/g,'at bedtime'],[/กลางวัน/g,'noon'],[/เช้า/g,'morning'],[/เย็น/g,'evening'],[/ทาบริเวณที่เป็น/g,'Apply to the affected area'],[/หยอดตา/g,'Instill into the eye(s)'],[/หยอดหู/g,'Instill into the ear(s)'],[/ป้อนยา/g,'Give orally'],[/ผสมอาหาร/g,'mixed with food'],[/จนหมด/g,'until finished']];
+ rules.forEach(([a,b])=>{x=x.replace(a,b)});
+ Object.keys(EN_MAP.unit).sort((a,b)=>b.length-a.length).forEach(k=>{x=x.split(k).join(EN_MAP.unit[k])});
+ return x.replace(/\s{2,}/g,' ').replace(/\s*\/\s*/g,'/').trim();
+}
+function setDocLang(l){
+ docLang=l==='en'?'en':'th';try{localStorage.setItem(LANG_KEY,docLang)}catch(e){}
+ document.querySelectorAll('.langtog button').forEach(b=>b.classList.toggle('on',b.dataset.l===docLang));
+ try{redrawLabelCards();drawBlankPreview()}catch(e){}
+ const pv=document.querySelector('#modalContent .dc-prev');if(pv&&typeof dcPreview==='function'&&$('modal').classList.contains('show'))dcPreview(true);
+}
+function langToggleHTML(){return `<span class="langtog" role="group" aria-label="ภาษาเอกสาร / Document language" title="เลือกภาษาของเอกสารที่พิมพ์ / Document language">🌐 <button type="button" data-l="th" class="${docLang==='th'?'on':''}" onclick="setDocLang('th')">ไทย</button><button type="button" data-l="en" class="${docLang==='en'?'on':''}" onclick="setDocLang('en')">English</button></span>`}
+function paintLangHosts(){document.querySelectorAll('.langhost').forEach(h=>{h.innerHTML=langToggleHTML()})}
+
+const CLINIC_DEFAULT={name:'',no:'',moo:'',soi:'',road:'',subdistrict:'',district:'',province:'',zip:'',phone:'',hours1:'',hours2:'',nameEn:'',hours1En:'',hours2En:'',licenseSetup:'',licenseOperate:'',founder:'',operator:'',editedAt:''};
 function loadClinic(){try{return {...CLINIC_DEFAULT,...JSON.parse(localStorage.getItem(STORAGE_KEY+'_clinic')||'{}')}}catch(e){return {...CLINIC_DEFAULT}}}
 let clinic=loadClinic();
 // ย้ายค่าหัวฉลากเดิม (เวอร์ชันก่อน) เข้าข้อมูลสถานพยาบาล ให้ดึงจากแหล่งเดียว
@@ -3522,6 +3569,7 @@ function returnStock(m,amt){
  m.openQty=round3(o);
 }
 const ABX_NOTE='ให้ยาต่อเนื่องจนกว่ายาจะหมด แม้อาการดีขึ้นแล้ว';
+const ABX_NOTE_EN='Finish the full course even if symptoms improve';
 function isAntibiotic(m){return /antibio|ปฏิชีวนะ/i.test(m?.category||'')}
 // คำเตือนยาปฏิชีวนะแสดงเฉพาะในกรอบคำเตือนบนฉลาก ไม่เติมซ้ำในช่องวิธีใช้
 function round2(n){return Math.round(n*100)/100}
@@ -4516,7 +4564,7 @@ function renderBilling(){
  const homeOnly=dispenses.filter(d=>d.patientId===p.id&&!d.visitId);
  el.innerHTML=`<p>ผู้ป่วย: <b>${esc(p.animal)}</b> (${esc(p.patientId)}) · เจ้าของ ${esc(ownerName(p.owner))}</p>
  <div class="bl-bar"><div class="bl-bar-btns"><button class="btn cta" id="blPrintBtn" onclick="printSelectedBill(${p.id})">🖨️ พิมพ์ใบแจ้งค่ารักษา</button><button class="btn alt" id="blDispBtn" onclick="showSelectedBillOnDisplay(${p.id})">🖥️ แสดงรายการบนจอลูกค้า</button>
-  <button class="btn secondary" onclick="toggleAllBill(true)">เลือกทั้งหมด</button><button class="btn secondary" onclick="toggleAllBill(false)">ล้างการเลือก</button></div>
+  <button class="btn secondary" onclick="toggleAllBill(true)">เลือกทั้งหมด</button><button class="btn secondary" onclick="toggleAllBill(false)">ล้างการเลือก</button>${langToggleHTML()}</div>
   <div class="bl-bar-sum"><span class="total" id="billTotal">รวมที่เลือก 0.00 บาท</span><span class="muted">ใบแจ้งค่ารักษาไม่ใช่ใบเสร็จรับเงิน · เลือกรายการเพื่อดูรายละเอียด</span></div></div>
  <table><tr><th style="width:40px"></th><th>รายการ</th><th>วันที่</th><th class="money">จำนวนเงิน (บาท)</th></tr>
  ${vs.map(v=>`<tr><td><input type="checkbox" class="blItem" data-type="visit" data-id="${v.id}" data-amt="${visitTotal(v.id)}" onchange="updateBillTotal()"></td>
@@ -4577,28 +4625,28 @@ function printSelectedBill(pid){
  billItems().filter(c=>c.checked).forEach(c=>{
   if(c.dataset.type==='visit'){
    const v=visits.find(x=>x.id==c.dataset.id);
-   rows.push([`การรักษา ${String(v.date).slice(0,10)} — ${v.diagnosis}`,null]);
-   visitMeds(v.id).forEach(r=>rows.push([`   ${r.medicine} (${r.qty} ${r.unit||''})`,lineAmount(r)]));
+   rows.push([`${T('การรักษา','Treatment')} ${EN()?enDate(v.date):String(v.date).slice(0,10)} — ${v.diagnosis}`,null]);
+   visitMeds(v.id).forEach(r=>rows.push([`   ${r.medicine} (${r.qty} ${enUnit(r.unit)})`,lineAmount(r)]));
    visitFees(v.id).forEach(f=>rows.push([`   ${f.name}`,+f.amount||0]));
   }else{
    const d=homeOnly[+c.dataset.id];
-   if(d)rows.push([`ยากลับบ้าน ${String(d.date).slice(0,10)} — ${d.medicine} (${d.qty} ${d.unit||''})`,lineAmount(d)]);
+   if(d)rows.push([`${T('ยากลับบ้าน','Take-home medication')} ${EN()?enDate(d.date):String(d.date).slice(0,10)} — ${d.medicine} (${d.qty} ${enUnit(d.unit)})`,lineAmount(d)]);
   }
  });
  if(!rows.length)return toast('กรุณาเลือกรายการอย่างน้อย 1 รายการ',true);
  const total=rows.reduce((a,r)=>a+(+r[1]||0),0);
- const h1=clinic.hours1||'',h2=clinic.hours2||'',logo=document.querySelector('header .logo')?.src||'';
+ const [h1='',h2='']=clinicHours(),logo=document.querySelector('header .logo')?.src||'';
  printRoot(`<div class="slip vp-doc">
  <div class="d-head">${logo?`<img src="${logo}" alt="">`:''}<div class="d-id"><div class="d-name">${clinicNameHTML()}</div>
-  <div class="d-tel">โทร. ${esc(clinic.phone||'')}</div>${(h1||h2)?`<div class="d-hrs"><b>เวลาเปิดทำการ</b> ${esc([h1,h2].filter(Boolean).join(' · '))}</div>`:''}</div>
-  <div class="d-badge">ไม่ใช่ใบเสร็จรับเงิน</div></div>
- <div class="d-title">ใบแจ้งค่ารักษาพยาบาล</div>
- <div class="d-info"><div><span>ชื่อสัตว์</span><b>${esc(p.animal)}</b></div><div><span>เจ้าของ</span><b>${esc(ownerName(p.owner||'-'))}</b></div><div><span>วันที่ออกใบแจ้ง</span><b>${esc(blDate(fmtDate(new Date(),false)))}</b></div></div>
- <table class="d-tab"><tr><th>รายการ</th><th class="r">จำนวนเงิน (บาท)</th></tr>
+  <div class="d-tel">${T('โทร.','Tel.')} ${esc(clinic.phone||'')}</div>${(h1||h2)?`<div class="d-hrs"><b>${T('เวลาเปิดทำการ','Opening hours')}</b> ${esc([h1,h2].filter(Boolean).join(' · '))}</div>`:''}</div>
+  <div class="d-badge">${T('ไม่ใช่ใบเสร็จรับเงิน','Not a receipt')}</div></div>
+ <div class="d-title">${T('ใบแจ้งค่ารักษาพยาบาล','Medical Treatment Invoice')}</div>
+ <div class="d-info"><div><span>${T('ชื่อสัตว์','Pet name')}</span><b>${esc(p.animal)}</b></div><div><span>${T('เจ้าของ','Owner')}</span><b>${esc(ownerName(p.owner||'-'))}</b></div><div><span>${T('วันที่ออกใบแจ้ง','Issue date')}</span><b>${esc(blDate(fmtDate(new Date(),false)))}</b></div></div>
+ <table class="d-tab"><tr><th>${T('รายการ','Description')}</th><th class="r">${T('จำนวนเงิน (บาท)','Amount (THB)')}</th></tr>
  ${rows.map(r=>r[1]===null?`<tr class="grp"><td colspan="2">${esc(r[0])}</td></tr>`:`<tr><td>${esc(r[0].trim())}</td><td class="r">${baht(r[1])}</td></tr>`).join('')}
- <tr class="sum"><td>รวมทั้งสิ้น</td><td class="r">${baht(total)}</td></tr></table>
- <p class="d-note">เอกสารนี้เป็นใบแจ้งค่ารักษาเท่านั้น ไม่ใช่ใบเสร็จรับเงิน</p>
- <p class="d-thanks">ขอบคุณที่ไว้วางใจให้เราดูแลสัตว์เลี้ยงของคุณ</p></div>`);
+ <tr class="sum"><td>${T('รวมทั้งสิ้น','Total')}</td><td class="r">${baht(total)}</td></tr></table>
+ <p class="d-note">${T('เอกสารนี้เป็นใบแจ้งค่ารักษาเท่านั้น ไม่ใช่ใบเสร็จรับเงิน','This document is an invoice only and is not a receipt.')}</p>
+ <p class="d-thanks">${T('ขอบคุณที่ไว้วางใจให้เราดูแลสัตว์เลี้ยงของคุณ','Thank you for trusting us with the care of your pet.')}</p></div>`);
 }
 function orphanMedsHTML(pid){
  const rows=[...treatments.filter(t=>t.patientId===pid&&!t.visitId),...dispenses.filter(d=>d.patientId===pid&&!d.visitId)]
@@ -5017,6 +5065,8 @@ function renderClinic(){
  ${f('clSub','แขวง/ตำบล',clinic.subdistrict)}${f('clDist','เขต/อำเภอ',clinic.district)}${f('clProv','จังหวัด',clinic.province)}${f('clZip','รหัสไปรษณีย์',clinic.zip)}
  ${f('clPhone','โทรศัพท์',clinic.phone)}<div></div>
  ${f('clHours1','เวลาเปิดทำการ บรรทัดที่ 1',clinic.hours1)}${f('clHours2','เวลาเปิดทำการ บรรทัดที่ 2',clinic.hours2)}
+ <div class="span2" style="font-weight:600;margin-top:6px">🌐 ข้อมูลสำหรับเอกสารภาษาอังกฤษ (ไม่บังคับ · เว้นว่างจะใช้ข้อมูลภาษาไทยแทน)</div>
+ ${f('clNameEn','Clinic name (English)',clinic.nameEn,'span2')}${f('clHours1En','Opening hours line 1',clinic.hours1En)}${f('clHours2En','Opening hours line 2',clinic.hours2En)}
  <div class="span2 muted" style="font-size:13px;margin-top:-4px">ชื่อ โทรศัพท์ และเวลาเปิดทำการ ใช้เป็นหัวฉลากยา ฉลากเปล่า และใบนัด · เวลาเปิดทำการเว้นว่างได้</div>
  ${f('clLic1','เลขที่ใบอนุญาตให้ตั้งสถานพยาบาลสัตว์',clinic.licenseSetup)}
  ${f('clLic2','เลขที่ใบอนุญาตให้ดำเนินการสถานพยาบาลสัตว์',clinic.licenseOperate)}
@@ -5027,7 +5077,7 @@ function saveClinic(e){
  e.preventDefault();
  if(clinicLockDaysLeft()>0)return toast('ยังแก้ไขไม่ได้ในช่วงล็อก 7 วัน',true);
  const next={...clinic,name:$('clName').value.trim(),no:$('clNo').value.trim(),moo:$('clMoo').value.trim(),soi:$('clSoi').value.trim(),road:$('clRoad').value.trim(),
-  subdistrict:$('clSub').value.trim(),district:$('clDist').value.trim(),province:$('clProv').value.trim(),zip:$('clZip').value.trim(),phone:$('clPhone').value.trim(),hours1:$('clHours1').value.trim(),hours2:$('clHours2').value.trim(),
+  subdistrict:$('clSub').value.trim(),district:$('clDist').value.trim(),province:$('clProv').value.trim(),zip:$('clZip').value.trim(),phone:$('clPhone').value.trim(),hours1:$('clHours1').value.trim(),hours2:$('clHours2').value.trim(),nameEn:$('clNameEn').value.trim(),hours1En:$('clHours1En').value.trim(),hours2En:$('clHours2En').value.trim(),
   licenseSetup:$('clLic1').value.trim(),licenseOperate:$('clLic2').value.trim(),founder:$('clFounder').value.trim(),operator:$('clOperator').value.trim()};
  if(!next.name)return toast('กรุณากรอกชื่อสถานพยาบาล',true);
  if(!confirm('ยืนยันบันทึกข้อมูลสถานพยาบาล?'))return;
@@ -5605,25 +5655,26 @@ function apptSlipHTML(pid,date){
  const vets_=[...new Set(items.filter(a=>a.vetId).map(a=>a.vetId))].map(id=>getVet(id)?.name).filter(Boolean).join(', ');
  const time=items.find(a=>a.time)?.time||'', d=new Date(String(date).slice(0,10)+'T00:00'), ok=!isNaN(d);
  const logo=document.querySelector('header .logo')?.src||'', h=[clinic.hours1,clinic.hours2].filter(Boolean).join(' · ');
- const sp=[p?.species,p?.breed].filter(Boolean).join(' / ');
+ const sp=[enMap('species',p?.species),p?.breed].filter(Boolean).join(' / ');
+ const hrs=clinicHours();
  return `<div class="slip ap90">
  <div class="a9-head">${logo?`<img src="${logo}" alt="">`:''}<div class="a9-id"><div class="a9-name fit1">${clinicNameHTML()}</div>
-  <div class="a9-tel fit1">โทร. ${esc(clinic.phone||'')}</div>${clinic.hours1||clinic.hours2?`<div class="a9-hrs"><b>เปิดทำการ</b><span>${[clinic.hours1,clinic.hours2].filter(Boolean).map(x=>`<span class="fit1">${esc(x)}</span>`).join('')}</span></div>`:''}</div><div class="a9-badge">ใบนัด</div></div>
+  <div class="a9-tel fit1">${T('โทร.','Tel.')} ${esc(clinic.phone||'')}</div>${hrs.length?`<div class="a9-hrs"><b>${T('เปิดทำการ','Open')}</b><span>${hrs.map(x=>`<span class="fit1">${esc(x)}</span>`).join('')}</span></div>`:''}</div><div class="a9-badge">${T('ใบนัด','Appointment')}</div></div>
  <div class="a9-body">
   <div class="a9-left">
-   <div class="a9-line"><span class="a9-k">ชื่อสัตว์</span><b class="a9-an fit1">${esc(p?.animal||'')}</b>${p?.patientId?`<span class="a9-hn">${esc(p.patientId)}</span>`:''}</div>
-   ${sp?`<div class="a9-line opt" data-prio="1"><span class="a9-k">ชนิด</span><span class="fit1">${esc(sp)}</span></div>`:''}
-   ${p?.owner?`<div class="a9-line opt" data-prio="2"><span class="a9-k">เจ้าของ</span><span class="fit1">${esc(ownerName(p.owner))}${p.phone?` · ${esc(p.phone)}`:''}</span></div>`:''}
-   <div class="a9-sec">รายการนัด</div>
-   <ol class="a9-list">${items.map(a=>`<li><b>${esc(a.type)}</b>${a.detail||a.note?`<span class="a9-det">${a.detail?esc(a.detail):''}${a.note?`<span class="opt" data-prio="3">${a.detail?' · ':''}${esc(a.note)}</span>`:''}</span>`:''}</li>`).join('')}</ol>
-   <div class="a9-vet opt" data-prio="4">สัตวแพทย์ ${vets_?esc(vets_):'ไม่ระบุ'}</div>
+   <div class="a9-line"><span class="a9-k">${T('ชื่อสัตว์','Pet')}</span><b class="a9-an fit1">${esc(p?.animal||'')}</b>${p?.patientId?`<span class="a9-hn">${esc(p.patientId)}</span>`:''}</div>
+   ${sp?`<div class="a9-line opt" data-prio="1"><span class="a9-k">${T('ชนิด','Species')}</span><span class="fit1">${esc(sp)}</span></div>`:''}
+   ${p?.owner?`<div class="a9-line opt" data-prio="2"><span class="a9-k">${T('เจ้าของ','Owner')}</span><span class="fit1">${esc(ownerName(p.owner))}${p.phone?` · ${esc(p.phone)}`:''}</span></div>`:''}
+   <div class="a9-sec">${T('รายการนัด','Appointment details')}</div>
+   <ol class="a9-list">${items.map(a=>`<li><b>${esc(enMap('appt',a.type))}</b>${a.detail||a.note?`<span class="a9-det">${a.detail?esc(a.detail):''}${a.note?`<span class="opt" data-prio="3">${a.detail?' · ':''}${esc(a.note)}</span>`:''}</span>`:''}</li>`).join('')}</ol>
+   <div class="a9-vet opt" data-prio="4">${T('สัตวแพทย์','Veterinarian')} ${vets_?esc(vets_):T('ไม่ระบุ','Not specified')}</div>
   </div>
   <div class="a9-date">
-   ${ok?`<div class="a9-dow">วัน${TH_DOW[d.getDay()]}</div><div class="a9-day">${d.getDate()}</div><div class="a9-mon">${TH_MONTHS[d.getMonth()]}</div><div class="a9-yr">พ.ศ. ${d.getFullYear()+543}</div>`:`<div class="a9-mon">${esc(date)}</div>`}
-   <div class="a9-time">${time?(/^\d/.test(time)?`เวลา ${esc(time)}${/น\.?$/.test(time)?'':' น.'}`:esc(time)):'ตามเวลาทำการ'}</div>
+   ${ok?(EN()?`<div class="a9-dow">${EN_DOW[d.getDay()]}</div><div class="a9-day">${d.getDate()}</div><div class="a9-mon">${EN_MONTHS_L[d.getMonth()]}</div><div class="a9-yr">${d.getFullYear()}</div>`:`<div class="a9-dow">วัน${TH_DOW[d.getDay()]}</div><div class="a9-day">${d.getDate()}</div><div class="a9-mon">${TH_MONTHS[d.getMonth()]}</div><div class="a9-yr">พ.ศ. ${d.getFullYear()+543}</div>`):`<div class="a9-mon">${esc(date)}</div>`}
+   <div class="a9-time">${time?(/^\d/.test(time)?(EN()?`Time ${esc(time.replace(/\s*น\.?$/,''))}`:`เวลา ${esc(time)}${/น\.?$/.test(time)?'':' น.'}`):esc(enPeriod(time))):T('ตามเวลาทำการ','During opening hours')}</div>
   </div>
  </div>
- <div class="a9-foot"><span>กรุณานำใบนัดมาด้วย · ไม่สะดวกโปรดโทรแจ้งล่วงหน้า</span></div></div>`;
+ <div class="a9-foot"><span>${T('กรุณานำใบนัดมาด้วย · ไม่สะดวกโปรดโทรแจ้งล่วงหน้า','Please bring this slip · call ahead if you cannot attend')}</span></div></div>`;
 }
 // เวลาเปิดทำการทุกบรรทัดใช้ขนาดตัวอักษรเท่ากัน (ใช้ขนาดเล็กสุดที่ทุกบรรทัดพอดี)
 function eqHours(card){const L=[...card.querySelectorAll('.a9-hrs .fit1')];if(L.length<2)return;const m=Math.min(...L.map(e=>parseFloat(getComputedStyle(e).fontSize)));L.forEach(e=>e.style.fontSize=m+'px')}
@@ -5840,12 +5891,14 @@ function openModal(kind,m=null){let title=m?'แก้ไขรายการ�
 <label>ราคาขายต่อหน่วยจ่าย (บาท)<input id="fPrice" type="number" min="0" step=".01" value="${m?(m.price||0):0}"><div class="codehint">ยาฉีด/สารน้ำคิดต่อ ml ยาอื่นคิดต่อหน่วยนับ</div></label>
 <label class="span2">สรรพคุณ / ข้อบ่งใช้<input id="fIndication" value="${m?esc(m.indication||''):''}" placeholder="เช่น ยาปฏิชีวนะสำหรับการติดเชื้อแบคทีเรียที่ผิวหนังและทางเดินปัสสาวะ"></label>
 <label class="span2">คำแนะนำการใช้ยา (จะขึ้นบนฉลากและเติมให้อัตโนมัติตอนจ่ายยา)<input id="fAdvice" value="${m?esc(m.advice||''):''}" placeholder="เช่น ให้พร้อมอาหาร ห้ามใช้ร่วมกับผลิตภัณฑ์นม"></label>
+<label class="span2">🌐 Indication (English · สำหรับฉลากภาษาอังกฤษ ไม่บังคับ)<input id="fIndicationEn" value="${m?esc(m.indicationEn||''):''}" placeholder="e.g. Antibiotic for skin and urinary tract infections"></label>
+<label class="span2">🌐 Advice (English · สำหรับฉลากภาษาอังกฤษ ไม่บังคับ)<input id="fAdviceEn" value="${m?esc(m.adviceEn||''):''}" placeholder="e.g. Give with food. Do not give with dairy products"></label>
 <label class="span2">ราคาขั้นบันไดต่อหน่วย<input id="fSteps" value="${m?esc(stepsToText(m.steps)):''}" placeholder="เช่น 20=5,*=4"><div class="codehint">ตัวอย่าง <b>20=5,*=4</b> หมายถึง 20 หน่วยแรกคิดหน่วยละ 5 บาท ส่วนที่เกินคิดหน่วยละ 4 บาท (ใส่หลายขั้นได้ เช่น 10=6,30=5,*=4) · เว้นว่างได้</div></label>
 <label class="span2">ช่วงราคาเหมาตามจำนวน (ใช้ได้กับยาทุกชนิด)<input id="fTiers" value="${m?esc(tiersToText(m.tiers)):''}" placeholder="เช่น 5=150,10=250,20=400"><div class="codehint">รูปแบบ จำนวนไม่เกิน=ราคา คั่นด้วยจุลภาค (ยาฉีด/สารน้ำคิดเป็น ml ยาอื่นคิดเป็นหน่วยนับ เช่น เม็ด) · ถ้าเกินช่วงสุดท้ายจะคิดตามราคาต่อหน่วย · เว้นว่างได้</div></label></div><div class="form-actions me-actions"><button class="btn">บันทึก</button><button type="button" class="btn secondary" onclick="closeModal()">ยกเลิก</button>${m?`<button type="button" class="btn danger me-del" onclick="deleteMedicine(${m.id})">🗑️ ลบรายการยา</button>`:''}</div></form>`;$('modal').classList.add('show')}
 function saveMedicine(e,id){e.preventDefault();
  // ไม่กรอก Lot / วันหมดอายุ = ไม่ระบุ (ติ๊กให้อัตโนมัติ)
  if(!$('fLot').value.trim())$('fNoLot').checked=true;if(!$('fExpiry').value)$('fNoExp').checked=true;
- if(!$('fForm').value||!$('fUnit').value||!$('fCategory').value)return toast('กรุณาเลือกรูปแบบยา หน่วยนับ และประเภทยา',true);let obj={id:id||nextId(meds),name:$('fName').value,generic:$('fGeneric').value,form:$('fForm').value,unit:$('fUnit').value,lot:$('fNoLot').checked?'':$('fLot').value.trim(),expiry:$('fNoExp').checked?'':$('fExpiry').value,qty:+$('fQty').value,min:+$('fMin').value,target:+$('fTarget').value,avg:+$('fAvg').value,lead:+$('fLead').value,category:$('fCategory').value,volume:+$('fVolume').value||0,openQty:+$('fOpen').value||0,cost:+$('fCost').value||0,price:+$('fPrice').value||0,tiers:parseTiers($('fTiers').value),steps:parseSteps($('fSteps').value),indication:$('fIndication').value.trim(),advice:$('fAdvice').value.trim()};if(id)meds=meds.map(m=>m.id===id?{...m,...obj}:m);else meds.push(obj);persist();closeModal();renderAll();toast(id?'แก้ไขรายการยาแล้ว':'เพิ่มรายการยาแล้ว');autoSave()}
+ if(!$('fForm').value||!$('fUnit').value||!$('fCategory').value)return toast('กรุณาเลือกรูปแบบยา หน่วยนับ และประเภทยา',true);let obj={id:id||nextId(meds),name:$('fName').value,generic:$('fGeneric').value,form:$('fForm').value,unit:$('fUnit').value,lot:$('fNoLot').checked?'':$('fLot').value.trim(),expiry:$('fNoExp').checked?'':$('fExpiry').value,qty:+$('fQty').value,min:+$('fMin').value,target:+$('fTarget').value,avg:+$('fAvg').value,lead:+$('fLead').value,category:$('fCategory').value,volume:+$('fVolume').value||0,openQty:+$('fOpen').value||0,cost:+$('fCost').value||0,price:+$('fPrice').value||0,tiers:parseTiers($('fTiers').value),steps:parseSteps($('fSteps').value),indication:$('fIndication').value.trim(),advice:$('fAdvice').value.trim(),indicationEn:$('fIndicationEn').value.trim(),adviceEn:$('fAdviceEn').value.trim()};if(id)meds=meds.map(m=>m.id===id?{...m,...obj}:m);else meds.push(obj);persist();closeModal();renderAll();toast(id?'แก้ไขรายการยาแล้ว':'เพิ่มรายการยาแล้ว');autoSave()}
 function editMedicine(id){openModal('edit',meds.find(m=>m.id===id))}
 // ลบรายการยาออกจากคลัง · ประวัติการจ่ายยา/การรักษาเดิมยังอยู่ (เก็บชื่อยาไว้ในประวัติ)
 function deleteMedicine(id){
@@ -5874,6 +5927,7 @@ function stripAbx(t){return String(t||'').replace(new RegExp('\\s*·?\\s*'+ABX_N
 // วิธีใช้ยาบนฉลาก: ขึ้นบรรทัดใหม่ตรงช่วงเวลา (เช้า/กลางวัน/เย็น/ก่อนนอน)
 function insLines(t){
  t=String(t||'').trim();
+ if(EN()&&/^Give\b.*?\d\s*times?\s+daily/i.test(t)){const m=t.match(/^(.*?times?\s+daily)\s*(.*)$/i);if(m)return `<div class="fit1 ins1">${esc(m[1])}</div>${m[2]?`<div>${esc(m[2])}</div>`:''}`}
  const m=t.match(/^(.*?วันละ\s*[\d.\/]+\s*ครั้ง)\s*(.*)$/);   // "รับประทานครั้งละ 1/5 แคปซูล วันละ 1 ครั้ง" อยู่บรรทัดเดียวเสมอ
  if(m)return `<div class="fit1 ins1">${esc(m[1])}</div>${m[2]?`<div>${esc(m[2])}</div>`:''}`;
  return esc(t).replace(/\s+(?=(เช้า|กลางวัน|เย็น|ก่อนนอน))/,'<br>');
@@ -5881,18 +5935,20 @@ function insLines(t){
 function labelHTML(d){
  const p=patients.find(x=>x.patientId===d.patient), m=meds.find(x=>x.name===d.medicine);
  const drug=m&&m.generic?m.generic:d.medicine, ins=stripAbx(d.instruction);
- const advice=m&&m.advice&&m.advice!==ins?m.advice:'';
+ const advice0=m&&m.advice&&m.advice!==ins?m.advice:'';
+ const advice=EN()&&m&&m.adviceEn?m.adviceEn:advice0, indic=EN()&&m&&m.indicationEn?m.indicationEn:(m&&m.indication||'');
+ const U=enUnit(d.unit);
  return `<div class="labelCard slip sq50 bl50 vp">
  ${labelHeadHTML()}
- <div class="b-line"><span class="b-k">${isSale(d)?'ผู้ซื้อ':'ชื่อสัตว์'}</span><span class="b-fill b-an">${esc(d.animal)}</span><span class="b-k">วันที่</span><span class="b-fill b-dt fit1">${esc(blDate(String(d.date).slice(0,10)))}</span></div>
- ${d.owner&&!isSale(d)?`<div class="b-line opt" data-prio="2"><span class="b-k">เจ้าของ</span><span class="b-fill" style="font-weight:normal">${esc(ownerName(d.owner))}</span></div>`:''}
- <div class="b-line"><span class="b-k">ชื่อยา</span><span class="b-fill b-drug fit1">${esc(drug)}</span></div>
- <div class="s-sub">${drug!==d.medicine?esc(d.medicine)+' · ':''}จำนวน ${d.qty} ${esc(d.unit||'')}</div>
- ${ins?`<div class="s-ins">${insLines(ins)}</div>`:''}
- ${m&&m.indication?`<div class="s-note opt" data-prio="4"><span class="s-k">สรรพคุณ</span> ${esc(m.indication)}</div>`:''}
- ${advice?`<div class="s-note opt" data-prio="3"><span class="s-k">คำแนะนำ</span> ${esc(advice)}</div>`:''}
- ${isAntibiotic(m)?`<div class="s-warn fit1">⚠️ ${ABX_NOTE}</div>`:''}
- <div class="s-end opt" data-prio="5">ใช้ตามคำสั่งสัตวแพทย์</div></div>`;
+ <div class="b-line"><span class="b-k">${isSale(d)?T('ผู้ซื้อ','Buyer'):T('ชื่อสัตว์','Pet')}</span><span class="b-fill b-an">${esc(d.animal)}</span><span class="b-k">${T('วันที่','Date')}</span><span class="b-fill b-dt fit1">${esc(blDate(String(d.date).slice(0,10)))}</span></div>
+ ${d.owner&&!isSale(d)?`<div class="b-line opt" data-prio="2"><span class="b-k">${T('เจ้าของ','Owner')}</span><span class="b-fill" style="font-weight:normal">${esc(ownerName(d.owner))}</span></div>`:''}
+ <div class="b-line"><span class="b-k">${T('ชื่อยา','Drug')}</span><span class="b-fill b-drug fit1">${esc(drug)}</span></div>
+ <div class="s-sub">${drug!==d.medicine?esc(d.medicine)+' · ':''}${T('จำนวน','Qty')} ${d.qty} ${esc(U||'')}</div>
+ ${ins?`<div class="s-ins">${insLines(insEn(ins))}</div>`:''}
+ ${indic?`<div class="s-note opt" data-prio="4"><span class="s-k">${T('สรรพคุณ','Indication')}</span> ${esc(indic)}</div>`:''}
+ ${advice?`<div class="s-note opt" data-prio="3"><span class="s-k">${T('คำแนะนำ','Advice')}</span> ${esc(advice)}</div>`:''}
+ ${isAntibiotic(m)?`<div class="s-warn fit1">⚠️ ${T(ABX_NOTE,ABX_NOTE_EN)}</div>`:''}
+ <div class="s-end opt" data-prio="5">${T('ใช้ตามคำสั่งสัตวแพทย์','Use as directed by the veterinarian')}</div></div>`;
 }
 function renderLabel(){renderBlankLabel();renderLabelList()}
 function showLabelTab(tab){
@@ -5919,27 +5975,31 @@ const BL_EXTRA=[['finish','ทานยาต่อเนื่องจนห�
 const BL_DEFAULT={hours1:'จันทร์-ศุกร์ 17.00-20.00 น.',hours2:'เสาร์-อาทิตย์ 12.00-20.00 น.',animal:'',date:'',drug:'',dose:'',unit:'เม็ด/ซีซี',times:'',note:'',checks:{},copies:1};
 let blankLbl=(()=>{try{return {...BL_DEFAULT,...JSON.parse(localStorage.getItem(BL_KEY)||'{}')}}catch(e){return {...BL_DEFAULT}}})();
 function saveBlankLbl(){try{localStorage.setItem(BL_KEY,JSON.stringify(blankLbl))}catch(e){}}
-function blDate(v){if(!v)return '';const t=new Date(v);return isNaN(t)?v:`${String(t.getDate()).padStart(2,'0')}/${String(t.getMonth()+1).padStart(2,'0')}/${t.getFullYear()+543}`}
+function blDate(v){if(!v)return '';const t=new Date(v);return isNaN(t)?v:`${String(t.getDate()).padStart(2,'0')}/${String(t.getMonth()+1).padStart(2,'0')}/${t.getFullYear()+(EN()?0:543)}`}
 function labelHeadHTML(){
  const logo=document.querySelector('header .logo')?.src||'';
- const h1=clinic.hours1||'', h2=clinic.hours2||'';
+ const [h1='',h2='']=clinicHours();
  return `<div class="b-head">${logo?`<img src="${logo}" alt="">`:''}<div style="min-width:0"><div class="b-name">${clinicNameHTML()}</div>
-  <div class="b-tel">โทร. ${esc(clinic.phone||'')}</div>
-  ${(h1||h2)?`<div class="b-hrs"><b>เวลาเปิดทำการ</b>${h1?`<br>${esc(h1)}`:''}${h2?`<br>${esc(h2)}`:''}</div>`:''}</div></div>`;
+  <div class="b-tel">${T('โทร.','Tel.')} ${esc(clinic.phone||'')}</div>
+  ${(h1||h2)?`<div class="b-hrs"><b>${T('เวลาเปิดทำการ','Opening hours')}</b>${h1?`<br>${esc(h1)}`:''}${h2?`<br>${esc(h2)}`:''}</div>`:''}</div></div>`;
 }
 function redrawLabelCards(){
  const list=(lastLabels&&lastLabels.length?lastLabels:(lastLabel?[lastLabel]:[]));
  document.querySelectorAll('#labelPreview .label-pick').forEach(l=>{const i=+l.querySelector('.lpPick').dataset.i, pv=l.querySelector('.sq-prev');if(list[i]&&pv)pv.innerHTML=labelHTML(list[i])});
  fitSquares($('labelPreview'));
 }
-function clinicNameHTML(){const n=clinic.name||'';const k='สถานพยาบาลสัตว์';return n.startsWith(k)?`${esc(k)}<em>${esc(n.slice(k.length))}</em>`:esc(n)}
+function clinicNameHTML(){if(EN()&&clinic.nameEn)return esc(clinic.nameEn);const n=clinic.name||'';const k='สถานพยาบาลสัตว์';return n.startsWith(k)?`${esc(k)}<em>${esc(n.slice(k.length))}</em>`:esc(n)}
+function clinicNameText(){return EN()&&clinic.nameEn?clinic.nameEn:(clinic.name||'')}
+function clinicHours(){return EN()&&(clinic.hours1En||clinic.hours2En)?[clinic.hours1En,clinic.hours2En].filter(Boolean):[clinic.hours1,clinic.hours2].filter(Boolean)}
+const BL_EN={before:'Before food',with:'With food',after:'After food',morning:'Morning',noon:'Noon',evening:'Evening',bed:'Bedtime',finish:'Finish all medication',right:'Immediately after food',avoid:'Do not give with milk, liver, egg yolk or iron supplements',noteck:'Note'};
 function blankLabelHTML(d=blankLbl){
- const box=(k,t,c='')=>`<span class="b-box ${c}"><i>${d.checks&&d.checks[k]?'✓':''}</i>${esc(t)}</span>`;
+ const box=(k,t,c='')=>`<span class="b-box ${c}"><i>${d.checks&&d.checks[k]?'✓':''}</i>${esc(EN()&&BL_EN[k]?BL_EN[k]:t)}</span>`;
+ const dUnit=EN()&&d.unit==='เม็ด/ซีซี'?'tab/ml':(EN()?enUnit(d.unit):d.unit);
  return `<div class="slip sq50 bl50">
  ${labelHeadHTML()}
- <div class="b-line"><span class="b-k">ชื่อสัตว์</span><span class="b-fill b-an">${esc(d.animal)}</span><span class="b-k">วันที่</span><span class="b-fill b-dt fit1">${esc(blDate(d.date))}</span></div>
- <div class="b-line"><span class="b-k">ชื่อยา</span><span class="b-fill b-drug fit1">${esc(d.drug)}</span></div>
- <div class="b-line"><span class="b-k">ครั้งละ</span><span class="b-fill w1">${esc(d.dose)}</span><span class="b-k">${esc(d.unit||'เม็ด/ซีซี')}</span><span class="b-k">วันละ</span><span class="b-fill w1">${esc(d.times)}</span><span class="b-k">ครั้ง</span></div>
+ <div class="b-line"><span class="b-k">${T('ชื่อสัตว์','Pet')}</span><span class="b-fill b-an">${esc(d.animal)}</span><span class="b-k">${T('วันที่','Date')}</span><span class="b-fill b-dt fit1">${esc(blDate(d.date))}</span></div>
+ <div class="b-line"><span class="b-k">${T('ชื่อยา','Drug')}</span><span class="b-fill b-drug fit1">${esc(d.drug)}</span></div>
+ <div class="b-line"><span class="b-k">${T('ครั้งละ','Dose')}</span><span class="b-fill w1">${esc(d.dose)}</span><span class="b-k">${esc(dUnit||T('เม็ด/ซีซี','tab/ml'))}</span><span class="b-k">${T('วันละ','Daily')}</span><span class="b-fill w1">${esc(d.times)}</span><span class="b-k">${T('ครั้ง','times')}</span></div>
  <div class="b-boxes">${BL_TIME.map(([k,t])=>box(k,t)).join('')}</div>
  <div class="b-boxes">${BL_WHEN.map(([k,t])=>box(k,t)).join('')}</div>
  <div class="b-sep"></div>
@@ -7862,7 +7922,7 @@ function dcRadio(name,opts){return `<div class="dc-rg">${opts.map(([v,t])=>`<lab
 function buildDocsForm(){
  const el=$('docsForm');if(!el)return;
  const now=localNow();
- el.innerHTML=`<div class="panel"><h3 style="margin-top:0">📝 คำรับรองยินยอมในการผ่าตัด การทำหัตถการ และการให้ยาระงับความรู้สึก</h3>
+ el.innerHTML=`<div class="panel"><div class="topline"><h3 style="margin:0">📝 คำรับรองยินยอมในการผ่าตัด การทำหัตถการ และการให้ยาระงับความรู้สึก</h3><span class="langhost"></span></div>
  <div class="formgrid">
   <label class="span2">เลือกสัตว์จากทะเบียน (ไม่มีในระบบ พิมพ์กรอกข้อมูลเองด้านล่างได้)<div id="dcPatBox"></div></label>
   <div class="span2"><button type="button" class="btn secondary" onclick="openPatientModal()">🐾 ลงทะเบียนสัตว์ใหม่ในระบบ</button></div>
@@ -7900,6 +7960,7 @@ function buildDocsForm(){
  </div></div>
  <div class="form-actions"><button class="btn cta" onclick="dcPreview()">🔍 ดูตัวอย่างก่อนพิมพ์</button><button class="btn secondary" onclick="dcClear()">ล้างฟอร์ม</button></div></div>`;
  $('dcPatBox').innerHTML=comboHTML('dcPat','patient','','พิมพ์ชื่อสัตว์ รหัส หรือเจ้าของ',false);
+paintLangHosts();
 }
 COMBO_ON.dcPat='dcFillPatient';
 function dcCheckChange(){}
@@ -7924,8 +7985,8 @@ function dcCollect(){
   femOn:c('dcFemOn'),f1:r('dcF1'),f2:r('dcF2'),f3:r('dcF3'),f4:r('dcF4'),pupAge:v('dcPupAge')};
 }
 const NW=t=>String(t).split(' ').filter(Boolean).map(x=>`<span style="white-space:nowrap">${x}</span>`).join(' ');
-function consentDocHTML(d){
- const cn=esc(clinic.name||'สถานพยาบาลสัตว์');
+function consentDocHTML_th(d){
+ const cn=esc(clinicNameText()||'สถานพยาบาลสัตว์');
  const F=(t,w)=>`<span class="df" style="min-width:${w}mm">${esc(t||'')}</span>`,K=on=>on?'[ ✓ ]':'[&nbsp;&nbsp;&nbsp;]';
  const dt=d.date?thaiDate(d.date).replace(/^วันที่ /,''):'';
  const cell=(on,t)=>`<td>${K(on)} ${t}</td>`;
@@ -7953,19 +8014,54 @@ function consentDocHTML(d){
   <tr><td>กำลังอยู่ระหว่างรักษาโรค</td><td>${esc(d.treat)}</td><td>รักษาโรคหายได้ไม่เกิน 1 สัปดาห์</td><td>${esc(d.recov)}</td></tr>
   ${fem}</table></div>`;
 }
-function dcPreview(){
+
+function consentDocHTML(d){return EN()?consentDocEN(d):consentDocHTML_th(d)}
+function consentDocEN(d){
+ const en=true, cn=esc(clinicNameText()||T('สถานพยาบาลสัตว์','the veterinary clinic'));
+ const F=(t,w)=>`<span class="df" style="min-width:${w}mm">${esc(t||'')}</span>`,K=on=>on?'[ ✓ ]':'[&nbsp;&nbsp;&nbsp;]';
+ const dt=d.date?(en?enDateLong(d.date):thaiDate(d.date).replace(/^วันที่ /,'')):'';
+ const cell=(on,t)=>`<td>${K(on)} ${t}</td>`;
+ const proc=enMap('proc',d.proc),reason=enMap('reason',d.reason),sex=enSex(d.sex),age=enAge(d.age),species=enMap('species',d.species);
+ const blank=en?'_______________________':'_______________________';
+ {
+ const fem=d.femOn?`<tr class="grp"><td colspan="4">**Female only**</td></tr>
+  <tr><td>Contraceptive injection</td>${cell(d.f1==='y','Yes')}<td colspan="2">${K(d.f1==='n')} Never</td></tr>
+  <tr><td>Estrus</td>${cell(d.f2==='now','In heat')}${cell(d.f2==='recent','Just finished heat')}${cell(d.f2==='no','Not in heat')}</tr>
+  <tr><td>Mating history</td>${cell(d.f3==='y','Mated')}${cell(d.f3==='u','Unsure')}${cell(d.f3==='n','Not mated')}</tr>
+  <tr><td>Nursing</td>${cell(d.f4==='y','Nursing, offspring age '+(d.pupAge?'<u>'+esc(d.pupAge)+'</u>':'______'))}${cell(d.f4==='n','Not nursing')}${cell(d.f4==='x','Never had offspring')}</tr>`:'';
+ return `<div class="slip cdoc">
+ <div class="cd-title">Consent for Surgery, Procedure and Administration of Anesthesia / Sedation</div>
+ <p class="cd-r">Date ${F(dt,40)} Time ${F(d.time,18)}</p>
+ <p>I, ${d.owner?F(ownerName(d.owner),95):'(Mr./Mrs./Ms.) '+F('',95)}<br>Address ${F(d.addr,100)} Tel. ${F(d.tel,35)} ${NW('the owner of the animal, being of sound mind, have received information from the veterinarian of')} <span style="white-space:nowrap">${cn}</span>, ${NW('and have been explained and have understood the surgery / procedure')} ${F(proc,40)} ${NW('and the administration of anesthesia / sedation for my animal:')} Name ${F(d.animal,35)} Species ${F(species,25)} Breed ${F(d.breed,30)} Sex ${F(sex,18)} Age ${F(age,22)} Color ${F(d.color,25)} Markings ${F(d.mark,35)} ${NW('regarding the following:')}</p>
+ <p class="n">1. Reason for the surgery / procedure ${F(reason,90)}</p>
+ <p class="n">2. Anesthesia, including the risks and complications arising from anesthesia</p>
+ <p class="n">3. Possible problems / side effects during and after the surgery / procedure, including:</p>
+ <div class="cd-i">3.1 Injury or damage to adjacent organs ${F(d.r31,60)}<br>3.2 Blood loss, bleeding, and blood transfusion<br>3.3 Infection related to the surgery or in other systems, such as the surgical wound, respiratory tract, urinary tract, or<br>3.4 Others (specify) ${F(d.r34,95)}</div>
+ <p>I <b>${K(d.consent==='y')} consent &nbsp;&nbsp; ${K(d.consent==='n')} do not consent</b> to the surgery / procedure on my animal, and I give this permission voluntarily.</p>
+ <p>${NW('I have received an explanation and have asked questions until I clearly understand. Should complications occur, including consequences that follow from complications, or should my pet die, I will not hold the veterinarian or')} <span style="white-space:nowrap">${cn}</span> ${NW('responsible in any way, and I will not sue or claim any damages. I therefore sign or place my fingerprint below as evidence.')}</p>
+ <div class="cd-sg"><div>Signature ${F('',55)} Animal owner</div><div>(${F('',70)})</div></div>
+ <table class="cd-t"><tr class="hd"><td colspan="4">Preliminary risk assessment</td></tr>
+  <tr><td>Health</td>${cell(d.health==='ok','Healthy')}<td colspan="2">${K(d.health==='ab')} Abnormal ${d.healthTx?'<u>'+esc(d.healthTx)+'</u>':blank}</td></tr>
+  <tr><td>Vaccination history</td>${cell(d.vRab,'Rabies')}${cell(d.vDog,'Dog combination')}${cell(d.vCat,'Cat combination')}</tr>
+  <tr><td>Fasting (food / water)</td>${cell(d.fast==='gt','More than 8 hrs')}${cell(d.fast==='lt','Less than 8 hrs')}${cell(d.fast==='no','Not fasted')}</tr>
+  <tr><td>Underlying disease</td><td>${esc(d.dis)}</td><td>Drug allergy history</td><td>${esc(d.allergy)}</td></tr>
+  <tr><td>Currently under treatment for</td><td>${esc(d.treat)}</td><td>Illness recovered within 1 week</td><td>${esc(d.recov)}</td></tr>
+  ${fem}</table></div>`;
+ }
+}
+function dcPreview(keep){
  const d=dcCollect();
- if(!d.animal&&!d.owner&&!confirm('ยังไม่ได้กรอกชื่อเจ้าของและชื่อสัตว์ ต้องการดูตัวอย่างฟอร์มเปล่าหรือไม่?'))return;
- $('modalContent').innerHTML=`<h2 style="margin-top:0">🔍 ตัวอย่างก่อนพิมพ์ — คำรับรองยินยอม</h2><div class="dc-prev">${consentDocHTML(d)}</div>
+ if(keep!==true&&!d.animal&&!d.owner&&!confirm('ยังไม่ได้กรอกชื่อเจ้าของและชื่อสัตว์ ต้องการดูตัวอย่างฟอร์มเปล่าหรือไม่?'))return;
+ $('modalContent').innerHTML=`<div class="topline"><h2 style="margin:0">🔍 ตัวอย่างก่อนพิมพ์ — คำรับรองยินยอม</h2>${langToggleHTML()}</div><div class="dc-prev">${consentDocHTML(d)}</div>
  <div class="form-actions"><button class="btn cta" onclick="dcPrint()">🖨️ พิมพ์</button><button class="btn secondary" onclick="closeModal()">กลับไปแก้ไข</button></div>`;
  $('modal').classList.add('show');
 }
 function dcPrint(){
  const d=dcCollect();
- auditLog('พิมพ์เอกสารคำรับรองยินยอมผ่าตัด',{animal:d.animal,owner:d.owner});
+ auditLog('พิมพ์เอกสารคำรับรองยินยอมผ่าตัด'+(EN()?' (English)':''),{animal:d.animal,owner:d.owner});
  printRoot(consentDocHTML(d),'a4m');
 }
-buildDocsForm();
+buildDocsForm();paintLangHosts();
 
 renderProfit=(function(){const o=renderProfit;return function(){o();renderPL()}})();
 /* ---------- งบกำไรขาดทุนรายเดือน ---------- */
@@ -8846,7 +8942,7 @@ function showInvTab(t){
  invTab=t;const sec=$('inventory');
  document.querySelectorAll('#invTabs .subtab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
  [...sec.children].forEach(el=>{if(el.classList.contains('panel')&&el.id!=='kitPanel')el.hidden=t!=='meds'});
- const addBtn=sec.querySelector('.topline .btn');if(addBtn){addBtn.textContent=t==='kits'?'+ สร้างยาชุด':'+ เพิ่มรายการยา';addBtn.setAttribute('onclick',t==='kits'?'openKitModal()':"openModal('addMedicine')")}
+ const addBtn=sec.querySelector('.topline .btn');if(addBtn){addBtn.textContent=t==='kits'?'+ เพิ่มยาชุด':'+ เพิ่มรายการยา';addBtn.setAttribute('onclick',t==='kits'?'openKitModal()':"openModal('addMedicine')")}
  $('kitPanel').hidden=t!=='kits';if(t==='kits')renderKits();
 }
 function renderKits(){
@@ -8856,9 +8952,9 @@ function renderKits(){
   <td><div class="kit-items">${(k.items||[]).map(i=>`<span class="chip">${esc(i.name)} ${+i.qty} ${esc(i.unit||'')}${i.instruction?` · ${esc(i.instruction)}`:''}</span>`).join('')}</div></td>
   <td class="money">${kitPriceText(k)}</td>
   <td class="actions"><button class="icon-btn sm" title="แก้ไข" onclick="openKitModal('${esc(k.uid)}')">✏️</button><button class="icon-btn sm" title="ทำสำเนา" onclick="copyKit('${esc(k.uid)}')">📄</button><button class="btn trash" title="ลบ" onclick="deleteKit('${esc(k.uid)}')">🗑</button></td></tr>`}).join('');
- el.innerHTML=`<div class="topline"><div><h3 style="margin:0">🧰 ยาชุด</h3><div class="muted">รวมยาหลายตัวเป็นชุดเดียว เลือกใช้ได้จากช่องค้นหายาในหน้าบันทึกการรักษาและหน้าจำหน่ายยา (เลือกประเภทตอนใช้) · ตัดสต็อกยาแต่ละตัวตามที่จัดไว้ในชุด</div></div><button class="btn" onclick="openKitModal()">+ สร้างยาชุด</button></div>
+ el.innerHTML=`<div class="topline"><div><h3 style="margin:0">🧰 ยาชุด</h3><div class="muted">รวมยาหลายตัวเป็นชุดเดียว เลือกใช้ได้จากช่องค้นหายาในหน้าบันทึกการรักษาและหน้าจำหน่ายยา (เลือกประเภทตอนใช้) · ตัดสต็อกยาแต่ละตัวตามที่จัดไว้ในชุด</div></div></div>
  ${kits.length?`<div class="no-rt"><table class="compact"><tr><th>ชื่อชุด</th><th>ยาในชุด (ต่อ 1 ชุด)</th><th class="money">ราคา / ชุด</th><th></th></tr>${rows}</table></div>`
-  :'<p class="muted">ยังไม่มียาชุด · กด "สร้างยาชุด" เช่น ชุดถ่ายพยาธิ ชุดยาหลังทำหมัน ชุดยาโรคผิวหนัง</p>'}`;
+  :'<p class="muted">ยังไม่มียาชุด · กด "+ เพิ่มยาชุด" มุมขวาบน เช่น ชุดถ่ายพยาธิ ชุดยาหลังทำหมัน ชุดยาโรคผิวหนัง</p>'}`;
 }
 let kitDraft=null;
 function openKitModal(uid){
@@ -9001,7 +9097,7 @@ function ownerMergeApply(merge){
 /* ================= v2.14.4 · ติดตั้งในคอมและอัปเดตอัตโนมัติจาก GitHub Pages =================
    - sw.js : เปิดโปรแกรมแล้วดึงเวอร์ชันล่าสุดก่อนเสมอ · ไม่มีเน็ตก็เปิดจากสำเนาในเครื่อง
    - ระหว่างเปิดค้างไว้ จะตรวจเวอร์ชันใหม่ทุก 20 นาที และเมื่อกลับมาที่หน้าต่างโปรแกรม แล้วขึ้นแถบแจ้งให้กดอัปเดต */
-const APP_VER='2.15.1';
+const APP_VER='2.16.0';
 (()=>{
  if(!/^https?:$/.test(location.protocol))return;
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
