@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.16.0</title>
+<title>VP Vet Clinic Management System · v2.16.1</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -739,6 +739,9 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 .langtog button{border:0;background:transparent;border-radius:999px;padding:4px 11px;font:inherit;cursor:pointer;color:#456}
 .langtog button.on{background:#176b87;color:#fff;font-weight:600}
 .langtog.lg{margin-left:auto}
+
+.disc-row{display:flex;align-items:center;gap:8px;margin:10px 0 2px;flex-wrap:wrap}.disc-row input{width:120px}.disc-row select{width:auto}
+.pay-disc{display:flex;align-items:center;gap:8px;margin:12px 0 0;flex-wrap:wrap}.pay-disc input{width:120px}.pay-dseg button{padding:6px 14px}.pay-disc-note{color:#176b87;font-size:13.5px}
 </style>
 <style>
 /* v2.14.2 */
@@ -751,7 +754,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 </style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.16.0</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.16.1</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -3568,6 +3571,24 @@ function returnStock(m,amt){
  while(o>=m.volume-1e-9){o-=m.volume;m.qty++}
  m.openQty=round3(o);
 }
+// หาแถวคลังยา (Lot) ที่ตัดออกไปจริงของรายการจ่าย/รักษานั้น: medId → ชื่อ+Lot+วันหมดอายุ → (รายการเก่า) Lot จากประวัติวัคซีน → ชื่อเดียวกัน
+function findMedOf(r){
+ if(!r)return null;
+ if(r.medId!=null){const m=meds.find(x=>x.id===r.medId);if(m)return m}
+ const same=meds.filter(x=>x.name===r.medicine);
+ if(!same.length)return null;
+ let lot=r.lot,exp=r.expiry;
+ if(lot===undefined&&exp===undefined&&r.patientId){
+  const vr=vaccines.find(v=>v.patientId===r.patientId&&v.vaccine===r.medicine&&String(v.date).slice(0,10)===String(r.date).slice(0,10)&&(v.lot||v.expiry));
+  if(vr){lot=vr.lot;exp=vr.expiry}
+ }
+ if(lot!==undefined||exp!==undefined){
+  const m=same.find(x=>(x.lot||'')===(lot||'')&&(x.expiry||'')===(exp||''))||same.find(x=>(x.lot||'')===(lot||''));
+  if(m)return m;
+ }
+ return same[0];
+}
+const medRef=m=>({medId:m.id,lot:m.lot||'',expiry:m.expiry||''});
 const ABX_NOTE='ให้ยาต่อเนื่องจนกว่ายาจะหมด แม้อาการดีขึ้นแล้ว';
 const ABX_NOTE_EN='Finish the full course even if symptoms improve';
 function isAntibiotic(m){return /antibio|ปฏิชีวนะ/i.test(m?.category||'')}
@@ -3826,30 +3847,37 @@ function addToBasket(e){
   sale,buyer:sale?$('dBuyer').value.trim():'',buyerPhone:sale?$('dBuyerPhone').value.trim():''});
  $('dQty').value='';$('dInstruction').value='';$('dLot').value='';$('dLot_q').value='';syncDispenseType();updateLotHint();renderBasket();toast('เพิ่มลงรายการแล้ว เพิ่มยาตัวถัดไปได้เลย');
 }
+let basketDisc={mode:'baht',val:''};
+function basketGross(){return round2(basket.reduce((a,b)=>a+basketPrice(b),0))}
+function basketDiscAmt(){const raw=+basketDisc.val;if(!(raw>0))return 0;const g=basketGross();return round2(Math.min(g,basketDisc.mode==='pct'?g*Math.min(raw,100)/100:raw))}
+function bkTotalHTML(){const g=basketGross(),d=basketDiscAmt();return d?`ค่ายา ${baht(g)} − ส่วนลด ${baht(d)} = <b>รวมสุทธิ ${baht(round2(g-d))} บาท</b>`:`<b>รวมค่ายา ${baht(g)} บาท</b>`}
+function bkDiscChange(){basketDisc.val=$('bkDisc').value;basketDisc.mode=$('bkDiscMode').value;$('bkTotal').innerHTML=bkTotalHTML()}
 function removeFromBasket(i){basket.splice(i,1);renderBasket()}
 function renderBasket(){
  const el=$('basketTable');if(!el)return;
- if(!basket.length){el.innerHTML='<p class="muted">ยังไม่มีรายการ เพิ่มยาจากแบบฟอร์มด้านบนได้หลายรายการ แล้วกดบันทึกครั้งเดียว</p>';return}
+ if(!basket.length){basketDisc={mode:'baht',val:''};el.innerHTML='<p class="muted">ยังไม่มีรายการ เพิ่มยาจากแบบฟอร์มด้านบนได้หลายรายการ แล้วกดบันทึกครั้งเดียว</p>';return}
  const p=getPatient(basket[0].patientId), b0=basket[0];
  el.innerHTML=`${b0.sale?`<p>🛒 <b>ขายยา</b> · ผู้ซื้อ <b>${esc(b0.buyer||'ลูกค้าทั่วไป')}</b>${b0.buyerPhone?' · '+esc(b0.buyerPhone):''}</p>`:`<p>ผู้ป่วย: <b>${esc(p.animal)}</b> (${esc(p.patientId)}) · เจ้าของ ${esc(ownerName(p.owner))}</p>`}
  <table class="basket"><tr><th>ยา</th><th>ประเภท</th><th>จำนวน</th><th>วิธีใช้</th><th>ราคา</th><th></th></tr>${basket.map((b,i)=>`<tr><td><b>${esc(b.medicine)}</b>${b.kit?` <span class="chip kit-chip">🧰 ${esc(b.kit)}</span>`:''}${isAntibiotic(meds.find(m=>m.id===b.medId))?' <span class="badge warn">ยาปฏิชีวนะ</span>':''}</td><td><span class="chip">${esc(b.type||'จ่ายกลับบ้าน')}</span></td><td>${b.qty} ${esc(b.unit)}</td><td>${esc(b.instruction)||'-'}</td><td class="money">${baht(basketPrice(b))} ฿</td><td class="actions"><button class="btn secondary" onclick="removeFromBasket(${i})">ลบ</button></td></tr>`).join('')}</table>
- <p class="money"><b>รวมค่ายา ${baht(basket.reduce((a,b)=>a+basketPrice(b),0))} บาท</b></p>
+ <div class="disc-row">🏷️ <label>ส่วนลด <input id="bkDisc" type="number" min="0" step="0.01" placeholder="0.00" value="${esc(basketDisc.val)}" oninput="bkDiscChange()"></label><select id="bkDiscMode" onchange="bkDiscChange()"><option value="baht" ${basketDisc.mode==='baht'?'selected':''}>บาท</option><option value="pct" ${basketDisc.mode==='pct'?'selected':''}>%</option></select></div>
+ <p class="money" id="bkTotal">${bkTotalHTML()}</p>
  <button class="btn" onclick="confirmDispense()">${b0.sale?`ยืนยันขายยา ${basket.length} รายการ และสร้างฉลาก`:`ยืนยันจ่ายยา ${basket.length} รายการ และสร้างฉลาก`}</button>`;
 }
 // ขายยาโดยไม่ผูกกับประวัติสัตว์: ตัดสต็อก บันทึกเป็นรายการจ่ายยา (ประเภทการจ่าย = ขายยา) และนับเป็นรายได้ของวัน
 function confirmSale(){
- const b0=basket[0], buyer=b0.buyer||'ลูกค้าทั่วไป', date=nowStr(), saleNo=nextSaleNo(), out=[];
+ const b0=basket[0], buyer=b0.buyer||'ลูกค้าทั่วไป', date=nowStr(), saleNo=nextSaleNo(), out=[], bDisc=basketDiscAmt();
  for(const b of basket){
   const m=meds.find(x=>x.id===b.medId);
   const err=takeStock(m,b.qty);
-  if(err){out.forEach(r=>returnStock(meds.find(x=>x.name===r.medicine),r.qty));dispenses=dispenses.filter(d=>!out.includes(d));return toast(`${b.medicine}: ${err}`,true)}
-  const d={date,patientId:null,patient:'',animal:buyer,owner:b0.buyerPhone||'',visitId:null,visitNo:saleNo,diagnosis:b.diagnosis,medicine:m.name,qty:b.qty,unit:doseUnit(m),price:(b.price!=null?b.price:priceFor(m,b.qty).amount),...(b.kit?{kit:b.kit}:{}),instruction:b.instruction,saleType:'ขายยา'};
+  if(err){out.forEach(r=>returnStock(findMedOf(r),r.qty));dispenses=dispenses.filter(d=>!out.includes(d));return toast(`${b.medicine}: ${err}`,true)}
+  const d={date,patientId:null,patient:'',animal:buyer,owner:b0.buyerPhone||'',visitId:null,visitNo:saleNo,diagnosis:b.diagnosis,medicine:m.name,...medRef(m),qty:b.qty,unit:doseUnit(m),price:(b.price!=null?b.price:priceFor(m,b.qty).amount),...(b.kit?{kit:b.kit}:{}),instruction:b.instruction,saleType:'ขายยา'};
   dispenses.unshift(d);out.push(d);addTx('ขายยา',m,-b.qty,saleNo+' · '+buyer);
  }
- const total=out.reduce((a,d)=>a+lineAmount(d),0);
- basket=[];$('dBuyer').value='';$('dBuyerPhone').value='';persist();renderAll();
+ if(bDisc>0&&out[0])out[0].saleDiscount=bDisc;
+ const total=round2(out.reduce((a,d)=>a+lineAmount(d),0)-bDisc);
+ basket=[];basketDisc={mode:'baht',val:''};$('dBuyer').value='';$('dBuyerPhone').value='';persist();renderAll();
  lastLabels=out;lastLabel=out[0];labelOrigin={page:'dispense',patientId:null};
- $('modalContent').innerHTML=`<h2>✅ บันทึกการขายยาแล้ว</h2><p>เลขที่ <b>${esc(saleNo)}</b> · ผู้ซื้อ ${esc(buyer)} · ${out.length} รายการ · รวม <b>${baht(total)} บาท</b></p>
+ $('modalContent').innerHTML=`<h2>✅ บันทึกการขายยาแล้ว</h2><p>เลขที่ <b>${esc(saleNo)}</b> · ผู้ซื้อ ${esc(buyer)} · ${out.length} รายการ${bDisc>0?` · ส่วนลด ${baht(bDisc)} บาท`:''} · รวม <b>${baht(total)} บาท</b></p>
  <div class="form-actions"><button class="btn pay" onclick="closeModal();openPay(${jsq(saleNo)})">💵 รับเงิน</button><button class="btn cta" onclick="closeModal();showPage('label');showLabelTab('dispense')">🏷️ พิมพ์ฉลากยา (${out.length} ใบ)</button><button class="btn secondary" onclick="closeModal()">ปิด</button></div>`;
  $('modal').classList.add('show');autoSave();
 }
@@ -3859,15 +3887,17 @@ function confirmDispense(){
  if(!basket.length)return;
  const p=getPatient(basket[0].patientId), out=[], done=[];
  if(basket[0].sale)return confirmSale();
+ const bDisc=basketDiscAmt();
  for(const b of basket){
   const m=meds.find(x=>x.id===b.medId);
   const err=takeStock(m,b.qty);
-  if(err){done.forEach(r=>returnStock(meds.find(x=>x.name===r.medicine),r.qty));return toast(`${b.medicine}: ${err}`,true)}
-  const base={date:nowStr(),patientId:p.id,patient:p.patientId,animal:p.animal,visitId:null,diagnosis:b.diagnosis,medicine:m.name,qty:b.qty,unit:doseUnit(m),price:(b.price!=null?b.price:priceFor(m,b.qty).amount),...(b.kit?{kit:b.kit}:{})};
+  if(err){done.forEach(r=>returnStock(findMedOf(r),r.qty));return toast(`${b.medicine}: ${err}`,true)}
+  const base={date:nowStr(),patientId:p.id,patient:p.patientId,animal:p.animal,visitId:null,diagnosis:b.diagnosis,medicine:m.name,...medRef(m),qty:b.qty,unit:doseUnit(m),price:(b.price!=null?b.price:priceFor(m,b.qty).amount),...(b.kit?{kit:b.kit}:{})};
   if((b.type||'จ่ายกลับบ้าน')==='จ่ายกลับบ้าน'){const d={...base,owner:p.owner,instruction:b.instruction};dispenses.unshift(d);out.push(d);done.push(d);addTx('จ่ายกลับบ้าน',m,-b.qty,p.patientId)}
   else{const t={...base,source:'รักษา'};treatments.unshift(t);done.push(t);addTx('รักษา',m,-b.qty,p.patientId)}
  }
- basket=[];persist();renderAll();
+ if(bDisc>0&&done[0])done[0].saleDiscount=bDisc;
+ basket=[];basketDisc={mode:'baht',val:''};persist();renderAll();
  if(out.length){lastLabels=out;lastLabel=out[0];labelOrigin={page:'dispense',patientId:p.id};showPage('label');showLabelTab('dispense');toast(`บันทึก ${done.length} รายการ · สร้างฉลาก ${out.length} ใบแล้ว`)}
  else toast(`บันทึกยาที่ใช้ในคลินิก ${done.length} รายการแล้ว`);
  autoSave();
@@ -4385,10 +4415,13 @@ function addDraftMed(){
 function removeDraftMed(i){draftEdit=null;draftMeds.splice(i,1);syncExamFee();redrawCare()}
 // มีการฉีดวัคซีน = ไม่คิดค่าบริการตรวจรักษา (ตัดออกอัตโนมัติ / คืนให้เมื่อเอาวัคซีนออก)
 let examSkipped=null;
+const isExamFeeName=n=>n==='ค่าบริการตรวจรักษา';
+function isNeuterFee(f){return f&&(+f.amount||0)>0&&!isExamFeeName(f.name)&&/ทำหมัน|neuter|spay|castrat/i.test(f.name||'')}
+function draftHasNeuterFee(){return draftFees.some(isNeuterFee)}
 function draftHasVaccine(){return draftMeds.some(d=>{const m=meds.find(x=>x.id==d.medId);return m?isVaccine(m):/vaccine|วัคซีน/i.test(d.medicine||'')})}
 function syncExamFee(){
  const isExam=f=>f.name==='ค่าบริการตรวจรักษา';
- if(draftHasVaccine()){
+ if(draftHasVaccine()||draftHasNeuterFee()){
   const f=examSkipped?null:draftFees.find(isExam);
   if(f){examSkipped={amount:f.amount};draftFees=draftFees.filter(x=>!isExam(x))}
  }else if(examSkipped){
@@ -4434,16 +4467,17 @@ function saveDraftFee(i){
  const f=draftFees[i];if(!f)return cancelDraftEdit();
  const name=($('deFeeName').value||'').trim(), amt=Math.abs(+$('deFeeAmt').value||0);
  if(!name)return toast('กรุณาระบุรายการ',true);if(!amt)return toast('กรุณาระบุจำนวนเงิน',true);
- draftFees[i]={...f,name,amount:f.amount<0?-amt:amt};draftEdit=null;redrawCare();toast('แก้ไขรายการแล้ว');
+ draftFees[i]={...f,name,amount:f.amount<0?-amt:amt};draftEdit=null;syncExamFee();redrawCare();toast('แก้ไขรายการแล้ว');
 }
-function removeDraftFee(i){draftEdit=null;draftFees.splice(i,1);redrawCare()}
+function removeDraftFee(i){draftEdit=null;draftFees.splice(i,1);syncExamFee();redrawCare()}
 function addDraftFee(discount){
  const name=($('dfName').value||'').trim()||(discount?'ส่วนลด':'');
  const amt=Math.abs(+$('dfAmt').value||0);
  if(!name)return toast('กรุณาระบุรายการค่าบริการ',true);
  if(!amt)return toast('กรุณาระบุจำนวนเงิน',true);
  draftFees.push({name,amount:discount?-amt:amt});
- redrawCare();toast(discount?'เพิ่มส่วนลดแล้ว':'เพิ่มค่าบริการแล้ว');
+ const hadExam=draftFees.some(f=>isExamFeeName(f.name));syncExamFee();
+ redrawCare();toast(discount?'เพิ่มส่วนลดแล้ว':(hadExam&&!draftFees.some(f=>isExamFeeName(f.name))?'เพิ่มค่าบริการแล้ว · ทำหมันไม่คิดค่าบริการตรวจรักษา':'เพิ่มค่าบริการแล้ว'));
 }
 function filterDraftFeePresets(){
  const q=($('dfName').value||'').toLowerCase();
@@ -4545,8 +4579,11 @@ function openFeeModal(visitId,discount=false){
 function saveFee(e,visitId,discount=false){
  e.preventDefault();const v=visits.find(x=>x.id===visitId);
  const amt=Math.abs(+$('feeAmt').value||0);
- fees.push({id:nextId(fees),visitId,patientId:v.patientId,date:String(v.date).slice(0,10),name:$('feeName').value.trim(),amount:discount?-amt:amt});
- persist();closeModal();renderAll();toast('เพิ่มค่าบริการแล้ว');
+ const nf={id:nextId(fees),visitId,patientId:v.patientId,date:String(v.date).slice(0,10),name:$('feeName').value.trim(),amount:discount?-amt:amt};
+ fees.push(nf);
+ let note='';
+ if(isNeuterFee(nf)&&fees.some(f=>f.visitId===visitId&&isExamFeeName(f.name))){fees=fees.filter(f=>!(f.visitId===visitId&&isExamFeeName(f.name)));note=' · ทำหมันไม่คิดค่าบริการตรวจรักษา (ตัดออกให้แล้ว)'}
+ persist();closeModal();renderAll();toast('เพิ่มค่าบริการแล้ว'+note);
 }
 function updateFee(id,v){
  const f=fees.find(x=>x.id===id);if(!f)return;
@@ -4585,7 +4622,7 @@ function renderBilling(){
  }
  updateBillTotal();
 }
-function priceNote(r){const m=meds.find(x=>x.name===r.medicine);return m?priceFor(m,+r.qty||0).detail:''}
+function priceNote(r){const m=findMedOf(r);return m?priceFor(m,+r.qty||0).detail:''}
 function visitDetailHTML(v){
  const vt=getVet(v.vetId), rows=visitMeds(v.id), fs=visitFees(v.id);
  return `<div class="bl-box"><div class="muted" style="font-size:12.5px">${esc(v.date)}${vt?' · '+esc(vt.name):''}${v.chief?' · อาการ: '+esc(v.chief):''}</div>
@@ -4685,7 +4722,7 @@ function saveVisitMed(e,visitId){
  if(!m)return toast('กรุณาเลือกยา',true);
  if(isVaccine(m)&&!$('mvNext').value)return toast('กรุณาระบุวันนัดฉีดวัคซีนครั้งต่อไป',true);
  const err=takeStock(m,q);if(err)return toast(err,true);
- const base={date:nowStr(),patientId:p.id,patient:p.patientId,animal:p.animal,visitId,diagnosis:v.diagnosis,medicine:m.name,qty:q,unit:doseUnit(m),price:priceFor(m,q).amount};
+ const base={date:nowStr(),patientId:p.id,patient:p.patientId,animal:p.animal,visitId,diagnosis:v.diagnosis,medicine:m.name,...medRef(m),qty:q,unit:doseUnit(m),price:priceFor(m,q).amount};
  if(type==='จ่ายกลับบ้าน'){const d={...base,owner:p.owner,instruction:$('mvIns').value};dispenses.unshift(d);lastLabel=d;lastLabels=[d];labelOrigin={page:'care',patientId:p.id}}
  else treatments.unshift({...base,source:'รักษา'});
  addTx(type,m,-q,p.patientId+' | '+(v.visitNo||''));
@@ -4704,7 +4741,7 @@ function findMedLine(kind,key){
 }
 function openMedEdit(kind,key){
  const {r}=findMedLine(kind,key);if(!r)return;
- const m=meds.find(x=>x.name===r.medicine);
+ const m=findMedOf(r);
  $('modalContent').innerHTML=`<h2>แก้ไขรายการยา</h2>
  <p><b>${esc(r.medicine)}</b><br><span class="muted">${m?'คงเหลือขณะนี้ '+stockText(m):'ไม่พบยานี้ในคลัง — แก้ไขได้แต่จะไม่ปรับสต็อก'}</span></p>
  <form onsubmit="saveMedEdit(event,'${kind}','${key}')"><div class="formgrid">
@@ -4720,7 +4757,7 @@ function openMedEdit(kind,key){
 function saveMedEdit(e,kind,key){
  e.preventDefault();
  const {arr,i,r}=findMedLine(kind,key);if(!r)return closeModal();
- const m=meds.find(x=>x.name===r.medicine), newQty=+$('meQty').value, newType=$('meType').value, ins=$('meIns').value;
+ const m=findMedOf(r), newQty=+$('meQty').value, newType=$('meType').value, ins=$('meIns').value;
  if(m&&newQty!==+r.qty){
   returnStock(m,+r.qty);
   const err=takeStock(m,newQty);
@@ -4741,7 +4778,7 @@ function saveMedEdit(e,kind,key){
 // ลบรายการจ่ายยา/ขายยาที่ไม่ผูกกับการรักษา (จากหน้าต่างแก้ไข) · คืนยอดเข้าคลังให้อัตโนมัติ
 function deleteMedLine(kind,key){
  const {arr,i,r}=findMedLine(kind,key);if(!r)return closeModal();
- const m=meds.find(x=>x.name===r.medicine), sale=isSale(r);
+ const m=findMedOf(r), sale=isSale(r);
  const paid=sale?round2(payments.filter(p=>p.ref===r.visitNo).reduce((a,p)=>a+(+p.amount||0),0)):0;
  const left=sale?dispenses.filter(d=>d!==r&&isSale(d)&&d.visitNo===r.visitNo).length:0;
  const msg=`ยืนยันลบรายการ${sale?'ขายยา':''}นี้?\n\n${r.medicine} ${r.qty} ${r.unit||''} · ${baht(lineAmount(r))} บาท`+
@@ -4751,6 +4788,7 @@ function deleteMedLine(kind,key){
  if(!confirm(msg))return;
  if(m){returnStock(m,+r.qty);addTx('คืนยอด',m,+r.qty,`ลบรายการ${sale?'ขายยา '+(r.visitNo||''):''} ${r.patient||r.animal||''}`.trim())}
  arr.splice(i,1);
+ if(+r.saleDiscount>0){const nx=[...dispenses,...treatments].find(d=>d.saleDiscount===undefined&&(sale?(isSale(d)&&d.visitNo===r.visitNo):(!d.visitId&&d.patientId===r.patientId&&String(d.date).slice(0,16)===String(r.date).slice(0,16))));if(nx)nx.saleDiscount=r.saleDiscount}
  labelSel.delete(recKey(r));lastLabels=(lastLabels||[]).filter(x=>x!==r);if(lastLabel===r)lastLabel=lastLabels[0]||null;
  persist();closeModal();renderAll();toast(`ลบรายการ ${r.medicine} แล้ว${m?' · คืนยอดเข้าคลัง':''}`);autoSave();
 }
@@ -4758,7 +4796,7 @@ function removeMed(kind,key){
  const arr=kind==='t'?treatments:dispenses, i=arr.findIndex(r=>r.date+'|'+r.medicine+'|'+r.qty===key);
  if(i<0)return;const r=arr[i];
  if(!confirm(`ยกเลิกรายการ ${r.medicine} ${r.qty} ${r.unit||''} และคืนยอดเข้าคลังหรือไม่?`))return;
- const m=meds.find(x=>x.name===r.medicine);
+ const m=findMedOf(r);
  if(m){returnStock(m,+r.qty);addTx('คืนยอด',m,+r.qty,'ยกเลิกรายการ '+(r.patient||''))}
  arr.splice(i,1);if(lastLabel&&kind==='d'&&lastLabel.date===r.date)lastLabel=dispenses[0]||null;
  persist();renderAll();toast('ยกเลิกรายการและคืนยอดแล้ว');
@@ -4847,7 +4885,7 @@ function doSaveVisit(){
  const labels=[];
  dm.forEach(d=>{
   const m=meds.find(x=>x.id===d.medId);
-  const base={date:v.date,patientId:p.id,patient:p.patientId,animal:p.animal,visitId:v.id,diagnosis:v.diagnosis,medicine:m.name,qty:d.qty,unit:doseUnit(m),price:d.price,...(d.kit?{kit:d.kit}:{})};
+  const base={date:v.date,patientId:p.id,patient:p.patientId,animal:p.animal,visitId:v.id,diagnosis:v.diagnosis,medicine:m.name,...medRef(m),qty:d.qty,unit:doseUnit(m),price:d.price,...(d.kit?{kit:d.kit}:{})};
   if(d.type==='จ่ายกลับบ้าน'){const rec={...base,owner:p.owner,instruction:d.instruction};dispenses.unshift(rec);labels.push(rec)}
   else treatments.unshift({...base,source:'รักษา'});
   addTx(d.type,m,-d.qty,p.patientId+' | '+v.visitNo);
@@ -4878,23 +4916,23 @@ function applyVisitEdit(){
  if(!v){pendingVisit=null;return toast('ไม่พบการรักษาที่แก้ไข',true)}
  const p=getPatient(v.patientId), orig=visitMeds(v.id);
  // คืนยอดยาเดิมทั้งหมด แล้วตัดยอดตามรายการใหม่ ถ้าไม่พอให้ย้อนกลับทั้งหมด
- orig.forEach(r=>{const m=meds.find(x=>x.name===r.medicine);if(m)returnStock(m,+r.qty)});
+ orig.forEach(r=>{const m=findMedOf(r);if(m)returnStock(m,+r.qty)});
  const taken=[];
  for(const d of pv.meds){
   const m=meds.find(x=>x.id===d.medId);if(!m)continue;
   const err=takeStock(m,d.qty);
   if(err){
    taken.forEach(t=>returnStock(meds.find(x=>x.id===t.medId),t.qty));
-   orig.forEach(r=>{const m2=meds.find(x=>x.name===r.medicine);if(m2)takeStock(m2,+r.qty)});
+   orig.forEach(r=>{const m2=findMedOf(r);if(m2)takeStock(m2,+r.qty)});
    return toast(`${d.medicine}: ${err}`,true);
   }
   taken.push(d);
  }
  // บันทึกธุรกรรมคลังเฉพาะส่วนต่าง
  const net={};
- orig.forEach(r=>net[r.medicine]=(net[r.medicine]||0)+(+r.qty||0));
- pv.meds.forEach(d=>net[d.medicine]=(net[d.medicine]||0)-d.qty);
- Object.entries(net).forEach(([name,diff])=>{if(Math.abs(diff)>1e-9){const m=meds.find(x=>x.name===name);if(m)addTx('แก้ไขการรักษา',m,round3(diff),p.patientId+' | '+v.visitNo)}});
+ orig.forEach(r=>{const mm=findMedOf(r);if(mm)net[mm.id]=(net[mm.id]||0)+(+r.qty||0)});
+ pv.meds.forEach(d=>{if(d.medId!=null)net[d.medId]=(net[d.medId]||0)-d.qty});
+ Object.entries(net).forEach(([id,diff])=>{if(Math.abs(diff)>1e-9){const m=meds.find(x=>String(x.id)===id);if(m)addTx('แก้ไขการรักษา',m,round3(diff),p.patientId+' | '+v.visitNo)}});
  // อัปเดตข้อมูลการรักษา
  const {data}=pv;
  auditLog('แก้ไขการรักษา',{by:editUnlock.by||'',visitNo:v.visitNo,animal:p?.animal||'',before:JSON.parse(JSON.stringify({visit:v,meds:orig,fees:visitFees(v.id)})),after:JSON.parse(JSON.stringify({visit:data,meds:pv.meds,fees:pv.fees}))});
@@ -4908,7 +4946,7 @@ function applyVisitEdit(){
  const labels=[];
  pv.meds.forEach(d=>{
   const m=meds.find(x=>x.id===d.medId);
-  const base={date:v.date,patientId:p.id,patient:p.patientId,animal:p.animal,visitId:v.id,diagnosis:v.diagnosis,medicine:d.medicine,qty:d.qty,unit:d.unit||(m?doseUnit(m):''),price:d.price};
+  const base={date:v.date,patientId:p.id,patient:p.patientId,animal:p.animal,visitId:v.id,diagnosis:v.diagnosis,medicine:d.medicine,...(m?medRef(m):{}),qty:d.qty,unit:d.unit||(m?doseUnit(m):''),price:d.price,...(d.kit?{kit:d.kit}:{})};
   if(d.type==='จ่ายกลับบ้าน'){const rec={...base,owner:p.owner,instruction:d.instruction};dispenses.unshift(rec);if(!d.orig)labels.push(rec)}
   else treatments.unshift({...base,source:'รักษา'});
   if(!d.orig&&m&&isVaccine(m))addVaccineRecord({patientId:p.id,vaccine:m.name,date:String(v.date).slice(0,10),nextDue:d.vaccineNext,vetId:data.vetId,lot:m.lot,expiry:m.expiry,reportKeys:draftRkOf(d,m,p).join('|')});
@@ -4951,7 +4989,7 @@ function editVisit(id){
   chief:v.chief||'',exam:v.exam||'',plan:v.plan||'',testResult:v.testResult||'',diagnosis:v.diagnosis||'',careType:v.careType||'',sysGroup:v.sysGroup||''};
  editOrig=visitMeds(id);
  draftMeds=editOrig.map(r=>{
-  const m=meds.find(x=>x.name===r.medicine), home=dispenses.includes(r);
+  const m=findMedOf(r), home=dispenses.includes(r);
   return {medId:m?m.id:null,medicine:r.medicine,qty:+r.qty,unit:r.unit||(m?doseUnit(m):''),type:home?'จ่ายกลับบ้าน':'รักษา',
    instruction:r.instruction||'',price:lineAmount(r),vaccineNext:'',orig:true};
  });
@@ -4959,7 +4997,7 @@ function editVisit(id){
  renderCare();window.scrollTo(0,0);autoFocus($('vChief'));
 }
 function cancelVisitEdit(){careEditVisit=null;careShowForm=false;editOrig=[];resetDraft();renderCare()}
-function origQty(medId){if(!careEditVisit)return 0;const m=meds.find(x=>x.id===medId);return m?editOrig.filter(r=>r.medicine===m.name).reduce((a,r)=>a+(+r.qty||0),0):0}
+function origQty(medId){if(!careEditVisit)return 0;const m=meds.find(x=>x.id===medId);return m?editOrig.filter(r=>findMedOf(r)===m).reduce((a,r)=>a+(+r.qty||0),0):0}
 function saveVisit(e){
  e.preventDefault();
  const p=getPatient(carePatientId);if(!p)return toast('กรุณาเลือกผู้ป่วยก่อน',true);
@@ -6072,15 +6110,15 @@ const SHEETS={
  patients:['ทะเบียนสัตว์',[['patientId','รหัสผู้ป่วย','s'],['animal','ชื่อสัตว์','s'],['species','ชนิดสัตว์','s'],['breed','พันธุ์','s'],['color','สี/ตำหนิ','s'],['sex','เพศ','s'],['birthDate','วันเกิด','d'],['birthEst','วันเกิดโดยประมาณ','s'],['weight','น้ำหนัก (kg)','n'],['owner','เจ้าของ','s'],['phone','โทรศัพท์','s'],['ownerId','เลขบัตรประชาชน','s'],['address','ที่อยู่','s'],['owner2','เจ้าของสำรอง','s'],['phone2','โทรศัพท์สำรอง','s'],['allergy','ประวัติแพ้ยา','s'],['note','หมายเหตุ','s'],['photo','รูปสัตว์ (ข้อมูลภาพ)','s']]],
  visits:['ประวัติการรักษา',[['visitNo','เลขที่การรักษา','s'],['date','วันเวลา','t'],['patient','รหัสผู้ป่วย','s'],['weight','น้ำหนัก (kg)','n'],['temp','อุณหภูมิ (°F)','n'],['chief','อาการสำคัญ','s'],['exam','ตรวจร่างกาย','s'],['diagnosis','การวินิจฉัย','s'],['plan','การรักษาและแผนการรักษา','s'],['testResult','ผลการใช้ Test kit','s'],['careType','ประเภทการรักษา','s'],['sysGroup','กลุ่มอาการ/โรค','s'],['vetLicense','เลขที่ใบประกอบ','s'],['vetVerified','ยืนยันสัตวแพทย์','s']]],
  meds:['คลังยา',[['name','ชื่อยา','s'],['generic','ชื่อสามัญ','s'],['form','รูปแบบยา','s'],['unit','หน่วยนับ','s'],['lot','Lot','s'],['expiry','วันหมดอายุ','d'],['qty','คงเหลือ','n'],['min','จุดสั่งซื้อขั้นต่ำ','n'],['target','จำนวนเป้าหมาย','n'],['lead','ระยะรอรับยา (วัน)','n'],['avg','ใช้เฉลี่ยต่อวัน','n'],['category','ประเภทยา','s'],['volume','ปริมาณต่อขวด (ml)','n'],['openQty','คงเหลือในขวดที่เปิด (ml)','n'],['cost','ต้นทุนต่อหน่วยนับ (บาท)','n'],['price','ราคาขายต่อหน่วยจ่าย (บาท)','n'],['tiersText','ช่วงราคาเหมาตามจำนวน','s'],['stepsText','ราคาขั้นบันไดต่อหน่วย','s'],['indication','สรรพคุณ / ข้อบ่งใช้','s'],['advice','คำแนะนำการใช้ยา','s']]],
- treatments:['ใช้ยาเพื่อการรักษา',[['date','วันเวลา','t'],['visitNo','เลขที่การรักษา','s'],['patient','รหัสผู้ป่วย','s'],['animal','ชื่อสัตว์','s'],['diagnosis','การวินิจฉัย','s'],['medicine','ยา','s'],['qty','จำนวน','n'],['unit','หน่วย','s'],['price','ราคา (บาท)','n'],['source','ประเภท','s']]],
- dispenses:['จ่ายยากลับบ้าน',[['date','วันเวลา','t'],['visitNo','เลขที่การรักษา','s'],['patient','รหัสผู้ป่วย','s'],['animal','ชื่อสัตว์','s'],['owner','เจ้าของ','s'],['diagnosis','การวินิจฉัย','s'],['medicine','ยา','s'],['qty','จำนวน','n'],['unit','หน่วย','s'],['price','ราคา (บาท)','n'],['saleType','ประเภทการจ่าย','s'],['instruction','วิธีใช้','s']]],
+ treatments:['ใช้ยาเพื่อการรักษา',[['date','วันเวลา','t'],['visitNo','เลขที่การรักษา','s'],['patient','รหัสผู้ป่วย','s'],['animal','ชื่อสัตว์','s'],['diagnosis','การวินิจฉัย','s'],['medicine','ยา','s'],['qty','จำนวน','n'],['unit','หน่วย','s'],['price','ราคา (บาท)','n'],['source','ประเภท','s'],['lot','Lot ที่ตัด','s'],['expiry','วันหมดอายุของ Lot','s'],['medId','รหัสคลังยา','n'],['saleDiscount','ส่วนลดบิล (บาท)','n']]],
+ dispenses:['จ่ายยากลับบ้าน',[['date','วันเวลา','t'],['visitNo','เลขที่การรักษา','s'],['patient','รหัสผู้ป่วย','s'],['animal','ชื่อสัตว์','s'],['owner','เจ้าของ','s'],['diagnosis','การวินิจฉัย','s'],['medicine','ยา','s'],['qty','จำนวน','n'],['unit','หน่วย','s'],['price','ราคา (บาท)','n'],['saleType','ประเภทการจ่าย','s'],['instruction','วิธีใช้','s'],['lot','Lot ที่ตัด','s'],['expiry','วันหมดอายุของ Lot','s'],['medId','รหัสคลังยา','n'],['saleDiscount','ส่วนลดบิล (บาท)','n']]],
  vets:['สัตวแพทย์',[['name','ชื่อสัตวแพทย์','s'],['license','เลขที่ใบประกอบ','s'],['expiry','ใบประกอบหมดอายุ','d'],['pinHash','รหัสยืนยัน (เข้ารหัส)','s'],['roleText','หน้าที่','s'],['adminHash','รหัสผู้ดูแล (เข้ารหัส)','s'],['adminSalt','ค่าเกลือรหัสผู้ดูแล','s']]],
  vaccines:['ประวัติวัคซีน',[['date','วันที่ฉีด','d'],['patient','รหัสผู้ป่วย','s'],['vaccine','ชนิดวัคซีน','s'],['nextDue','นัดฉีดครั้งต่อไป','d'],['vetLicense','เลขที่ใบประกอบ','s'],['reportKeys','กลุ่มรายงานวัคซีน (สสป.2)','s'],['note','หมายเหตุ','s'],['lot','Lot No.','s'],['expiry','วันหมดอายุวัคซีน','d'],['nextDoneDate','มาตามนัดเมื่อ','d'],['nextDoneGiven','ฉีดตามนัด (1=ฉีดแล้ว)','s']]],
  fees:['ค่าบริการ',[['date','วันที่','d'],['patient','รหัสผู้ป่วย','s'],['visitNo','เลขที่การรักษา','s'],['name','รายการ','s'],['amount','จำนวนเงิน (บาท)','n']]],
  appointments:['นัดหมาย',[['date','วันนัด','d'],['time','เวลานัด','s'],['patient','รหัสผู้ป่วย','s'],['type','ประเภทการนัด','s'],['detail','รายละเอียด','s'],['vetLicense','เลขที่ใบประกอบ','s'],['note','หมายเหตุ','s'],['attendedDate','มาตามนัดเมื่อ','d'],['hidden','ซ่อนใบนัด (1=ซ่อน)','s'],['unhide','เลิกซ่อน (1=ไม่ซ่อนอัตโนมัติ)','s']]],
  species:['ชนิดสัตว์',[['name','ชนิดสัตว์','s']]],
  medOpts:['ตัวเลือกยา',[['type','ช่อง','s'],['value','ตัวเลือก','s']]],
- payments:['การรับเงิน',[['date','วันเวลา','t'],['ref','เลขที่อ้างอิง','s'],['refType','ประเภทรายการ','s'],['patient','รหัสผู้ป่วย','s'],['payer','ชื่อสัตว์ / ผู้ซื้อ','s'],['method','วิธีชำระ','s'],['amount','จำนวนเงิน (บาท)','n'],['received','รับเงินมา (บาท)','n'],['change','เงินทอน (บาท)','n'],['account','บัญชีรับเงิน','s'],['note','หมายเหตุ','s'],['batch','ชุดการชำระรวม','s']]],
+ payments:['การรับเงิน',[['date','วันเวลา','t'],['ref','เลขที่อ้างอิง','s'],['refType','ประเภทรายการ','s'],['patient','รหัสผู้ป่วย','s'],['payer','ชื่อสัตว์ / ผู้ซื้อ','s'],['method','วิธีชำระ','s'],['amount','จำนวนเงิน (บาท)','n'],['received','รับเงินมา (บาท)','n'],['change','เงินทอน (บาท)','n'],['account','บัญชีรับเงิน','s'],['note','หมายเหตุ','s'],['batch','ชุดการชำระรวม','s'],['discount','ส่วนลด (บาท)','n']]],
  expenses:['รายจ่าย',[['date','วันที่','d'],['category','หมวดรายจ่าย','s'],['item','รายการ','s'],['amount','จำนวนเงิน (บาท)','n'],['method','วิธีจ่าย','s'],['note','หมายเหตุ','s'],['by','บันทึกโดยเครื่อง','s']]],
  labs:['ส่งตรวจแลป',[['uid','รหัสอ้างอิง','s'],['date','วันที่ส่งตรวจ','d'],['patient','รหัสผู้ป่วย','s'],['visitNo','เลขที่การรักษา','s'],['lab','ห้องปฏิบัติการ','s'],['labNo','Lab No.','s'],['itemsText','รายการตรวจ','s'],['status','สถานะ','s'],['resultDate','วันที่ได้ผล','d'],['resultsText','ผลตรวจ','s'],['interpretation','ความเห็นสัตวแพทย์','s'],['note','อาการ/ข้อมูลส่งตรวจ','s'],['filesText','ไฟล์แนบ','s'],['selfBillText','การคิดค่าตรวจ','s'],['itemsJson','ข้อมูลรายการ (JSON)','s'],['resultsJson','ข้อมูลผล (JSON)','s']]],
  labVendors:['ห้องปฏิบัติการ',[['name','ชื่อห้องปฏิบัติการ','s'],['phone','โทรศัพท์','s'],['note','หมายเหตุ','s']]],
@@ -6430,22 +6468,23 @@ function billOfVisit(v){
   ...visitFees(v.id).map(f=>({name:f.name,qty:'',amount:+f.amount||0,kind:'fee'}))];
  return {ref:v.visitNo,type:'visit',typeLabel:'การรักษา',date:String(v.date||''),who:p?.animal||'-',code:p?.patientId||'',owner:ownerName(p?.owner)||'',patientId:v.patientId,title:v.diagnosis||'',items,total:round2(items.reduce((a,i)=>a+i.amount,0))};
 }
+function discItem(it){const t=round2(it.reduce((a,d)=>a+(+d.saleDiscount||0),0));return t>0?[{name:'ส่วนลด',qty:'',amount:-t,kind:'fee'}]:[]}
 function allBills(){
  const out=visits.filter(v=>v.visitNo).map(billOfVisit);
  const sales={},misc={};
  dispenses.forEach(d=>{if(isSale(d)){(sales[d.visitNo||d.date]=sales[d.visitNo||d.date]||[]).push(d)}
   else if(!d.visitId&&d.patientId){const p=getPatient(d.patientId);const k='D:'+(p?.patientId||d.patient||'')+' '+String(d.date).slice(0,16);(misc[k]=misc[k]||[]).push(d)}});
  treatments.forEach(t=>{if(t.visitId||!t.patientId)return;const p=getPatient(t.patientId);const k='D:'+(p?.patientId||t.patient||'')+' '+String(t.date).slice(0,16);(misc[k]=misc[k]||[]).push(t)});
- Object.entries(sales).forEach(([no,it])=>{const d0=it[0],items=it.map(d=>({name:d.medicine,qty:`${d.qty} ${d.unit||''}`.trim(),amount:lineAmount(d),kind:'med'}));
+ Object.entries(sales).forEach(([no,it])=>{const d0=it[0],items=[...it.map(d=>({name:d.medicine,qty:`${d.qty} ${d.unit||''}`.trim(),amount:lineAmount(d),kind:'med'})),...discItem(it)];
   out.push({ref:no,type:'sale',typeLabel:'ขายยา',date:String(d0.date||''),who:d0.animal||'ลูกค้าทั่วไป',code:'',owner:d0.owner||'',patientId:null,title:'ขายยา',items,total:round2(items.reduce((a,i)=>a+i.amount,0))})});
- Object.entries(misc).forEach(([k,it])=>{const d0=it[0],p=getPatient(d0.patientId),items=it.map(d=>({name:d.medicine,qty:`${d.qty} ${d.unit||''}`.trim(),amount:lineAmount(d),kind:'med'}));
+ Object.entries(misc).forEach(([k,it])=>{const d0=it[0],p=getPatient(d0.patientId),items=[...it.map(d=>({name:d.medicine,qty:`${d.qty} ${d.unit||''}`.trim(),amount:lineAmount(d),kind:'med'})),...discItem(it)];
   out.push({ref:k,type:'disp',typeLabel:'จ่ายยา',date:String(d0.date||''),who:p?.animal||d0.animal||'-',code:p?.patientId||'',owner:ownerName(p?.owner)||'',patientId:d0.patientId,title:'จ่ายยา (ไม่ผูกการรักษา)',items,total:round2(items.reduce((a,i)=>a+i.amount,0))})});
  labs.forEach(o=>{if(!o.selfBill)return;const p=getPatient(o.patientId),items=(o.items||[]).map(i=>({name:'ตรวจแลป: '+i.name,qty:'',amount:+i.price||0,kind:'fee'}));
   out.push({ref:'LAB:'+o.uid,type:'lab',typeLabel:'ตรวจแลป',date:String(o.date||''),who:p?.animal||'-',code:p?.patientId||'',owner:ownerName(p?.owner)||'',patientId:o.patientId,title:labNamesText(o),labNo:o.labNo||'',items,total:round2(items.reduce((a,i)=>a+i.amount,0))})});
  const pm=payMap();
  return out.filter(b=>b.total>0||pm[b.ref]).sort((a,b)=>b.date.localeCompare(a.date));
 }
-function payMap(){const m={};payments.forEach(p=>{m[p.ref]=round2((m[p.ref]||0)+(+p.amount||0))});return m}
+function payMap(){const m={};payments.forEach(p=>{m[p.ref]=round2((m[p.ref]||0)+(+p.amount||0)+(+p.discount||0))});return m}
 const PAY_ST={due:'ค้างชำระ',part:'ชำระบางส่วน',ok:'ชำระแล้ว',over:'ชำระเกิน'};
 function payStatus(b,pm=payMap()){const paid=b.parts?round2(b.parts.reduce((a,x)=>a+(pm[x.ref]||0),0)):(pm[b.ref]||0),bal=round2(b.total-paid);
  return {paid,bal,st:paid<=0?'due':bal>0.005?'part':bal<-0.005?'over':'ok'}}
@@ -6495,7 +6534,7 @@ function renderPayments(){
  const bn=b=>payments.filter(x=>x.batch===b).length;
  H.innerHTML=hs.length?pagerTop('payh',hp,'renderPayments')+`<div class="table-wrap"><table class="compact pay-table"><tr><th>วันเวลา</th><th>เลขที่</th><th>ผู้ชำระ</th><th>วิธีชำระ</th><th class="money">จำนวนเงิน</th><th class="money">รับมา / ทอน</th><th style="width:250px">บัญชีรับเงิน / หมายเหตุ</th><th style="width:96px"></th></tr>
  ${hp.items.map(p=>`<tr><td>${esc(String(p.date).slice(0,16))}</td><td>${esc(bm[p.ref]?billRefLabel(bm[p.ref]):p.ref)}<span class="sub">${esc(p.refType||'')}${p.batch?` · <span class="pay-batch">ชำระรวม ${bn(p.batch)} รายการ</span>`:''}</span></td><td>${esc(p.payer||'-')}${p.patient?`<span class="sub">${esc(p.patient)}</span>`:''}</td>
-  <td><span class="pay-m ${p.method==='เงินโอน'?'tr':'cash'}">${p.method==='เงินโอน'?'📱 เงินโอน':'💵 เงินสด'}</span></td><td class="money"><b>${baht(p.amount)}</b></td>
+  <td><span class="pay-m ${p.method==='เงินโอน'?'tr':'cash'}">${p.method==='เงินโอน'?'📱 เงินโอน':'💵 เงินสด'}</span></td><td class="money"><b>${baht(p.amount)}</b>${+p.discount?`<span class="sub">ส่วนลด ${baht(p.discount)}</span>`:''}</td>
   <td class="money">${p.method==='เงินสด'&&+p.change?`${baht(p.received)} / ทอน ${baht(p.change)}`:'-'}</td><td class="pay-acc">${payAccLines(p)}</td>
   <td class="actions pay-ic"><button class="btn secondary ic" onclick="openEditPay(${p.id})" title="แก้ไขการรับเงิน" aria-label="แก้ไขการรับเงิน">✏️</button><button class="btn danger ic" onclick="deletePayment(${p.id})" title="ยกเลิกการรับเงิน" aria-label="ยกเลิกการรับเงิน">🗑️</button></td></tr>`).join('')}</table></div>`+pagerBottom('payh',hp,'renderPayments')
   :'<p class="muted">ยังไม่มีการรับเงิน</p>';
@@ -6554,7 +6593,7 @@ function peUpdate(){const m=$('peMethodSeg').dataset.m,a=round2(+$('peAmt').valu
 function saveEditPay(){
  const p=payments.find(x=>x.id===payEditId);if(!p)return closeModal();
  const m=$('peMethodSeg').dataset.m,amt=round2(+$('peAmt').value||0),gv=$('peGiven').value,dt=$('peDate').value;
- if(!(amt>0))return toast('กรุณากรอกจำนวนเงินที่รับชำระ',true);
+ if(!(amt>0)&&!(+p.discount>0))return toast('กรุณากรอกจำนวนเงินที่รับชำระ',true);
  if(!dt)return toast('กรุณาระบุวันเวลาที่รับเงิน',true);
  let received=amt,change=0;
  if(m==='เงินสด'&&gv!==''){received=round2(+gv);if(received<amt)return toast('เงินที่รับมาน้อยกว่ายอดชำระ',true);change=round2(received-amt)}
@@ -6569,12 +6608,13 @@ let payCtx=null,payQrTimer=null;
 function openPay(refs){
  const bs=billsOf(refs);if(!bs.length)return toast('ไม่พบรายการที่ต้องชำระ',true);
  const b=combineBills(bs),s=payStatus(b),def=ppDefault(),ref=Array.isArray(refs)&&refs.length>1?bs.map(x=>x.ref):bs[0].ref,pm=payMap();
- payCtx={ref,b,method:'เงินสด',qr:null};
+ payCtx={ref,b,method:'เงินสด',qr:null,discMode:'baht'};
  const itemRows=x=>x.items.map(i=>`<tr><td>${i.kind==='fee'?'🩺':'💊'} ${esc(i.name)}</td><td>${esc(i.qty||'-')}</td><td class="money">${baht(i.amount)}</td></tr>`).join('');
  $('modalContent').innerHTML=`<div class="pay-modal"><h2 style="margin-top:0">💵 ${b.parts?`รับเงินรวม ${b.parts.length} รายการ`:'รับเงิน · '+esc(billRefLabel(b))}</h2>
  <div class="muted">${b.parts?'':esc(b.typeLabel)+' · '}<b>${esc(b.who)}</b>${b.code?' ('+esc(b.code)+')':''}${b.owner?' · '+esc(b.owner):''}${b.parts?'':' · '+esc(b.date.slice(0,16))}${b.title&&b.type==='visit'?' · '+esc(b.title):''}</div>
  <div class="pay-items no-rt"><table class="compact"><tr><th>รายการ</th><th>จำนวน</th><th class="money">บาท</th></tr>${b.parts?b.parts.map(x=>{const st=payStatus(x,pm);return `<tr class="pay-grp"><td colspan="2">${esc(billRefLabel(x))} · ${esc(x.who)}${x.title?' · '+esc(x.title):''} <span class="sub">${esc(thDateShort(x.date))}${st.paid?` · ชำระแล้ว ${baht(st.paid)}`:''}</span></td><td class="money">ค้าง ${baht(Math.max(0,st.bal))}</td></tr>`+itemRows(x)}).join(''):(itemRows(b)||'<tr><td colspan="3" class="muted">ไม่มีรายการ</td></tr>')}</table></div>
  <div class="pay-sum"><div><span>ยอดรวม</span><b>${baht(b.total)}</b></div><div><span>ชำระแล้ว</span><b>${baht(s.paid)}</b></div><div class="bal"><span>คงค้าง</span><b>${baht(Math.max(0,s.bal))}</b></div></div>
+ ${s.bal>0.005?`<div class="pay-disc"><span class="pay-mlabel" style="margin:0">🏷️ ส่วนลด</span><input id="payDisc" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="payDiscChange()"><span class="seg pay-dseg" id="payDiscSeg"><button type="button" data-m="baht" class="on" onclick="setPayDiscMode('baht')">บาท</button><button type="button" data-m="pct" onclick="setPayDiscMode('pct')">%</button></span><span class="pay-disc-note" id="payDiscNote"></span></div>`:''}
  <div class="pay-mlabel">วิธีชำระเงิน</div>
  <div class="seg pay-seg" id="payMethodSeg"><button type="button" data-m="เงินสด" onclick="setPayMethod('เงินสด')">💵 เงินสด</button><button type="button" data-m="เงินโอน" onclick="setPayMethod('เงินโอน')">📱 เงินโอน (PromptPay)</button></div>
  <div class="formgrid" style="margin-top:12px">
@@ -6598,6 +6638,18 @@ function setPayMethod(m){
  $('payGivenWrap').hidden=m!=='เงินสด';$('payAccWrap').hidden=m!=='เงินโอน'||!ppAccounts.length;$('payQrBox').hidden=m!=='เงินโอน';
  payUpdate();
 }
+function payDiscAmount(){
+ if(!payCtx)return 0;const bal=Math.max(0,payStatus(payCtx.b).bal),raw=+($('payDisc')?.value||0);
+ if(!(raw>0)||bal<=0)return 0;
+ return round2(Math.min(bal,payCtx.discMode==='pct'?bal*Math.min(raw,100)/100:raw));
+}
+function payDiscChange(){
+ if(!payCtx)return;const bal=Math.max(0,payStatus(payCtx.b).bal),d=payDiscAmount(),net=round2(bal-d);
+ $('payAmt').value=net>0?net.toFixed(2):(d>0?'0':bal.toFixed(2));
+ const n=$('payDiscNote');if(n)n.innerHTML=d?`ส่วนลด −${baht(d)} · ยอดสุทธิ <b>${baht(net)}</b> บาท`:'';
+ payCtx.qr=null;payUpdate();
+}
+function setPayDiscMode(m){if(!payCtx)return;payCtx.discMode=m;document.querySelectorAll('#payDiscSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));payDiscChange()}
 function payAmount(){const raw=String($('payAmt')?.value||'').trim();const n=round2(+raw);return raw&&isFinite(n)&&n>0?n:0}
 function payUpdate(){
  if(!payCtx)return;
@@ -6633,26 +6685,27 @@ function sendPayQr(){
 }
 function savePayment(){
  if(!payCtx)return;
- const {b}=payCtx,s=payStatus(b),amt=payAmount(),m=payCtx.method;
- if(!amt)return toast('กรุณากรอกจำนวนเงินที่รับชำระ',true);
+ const {b}=payCtx,s=payStatus(b),amt=payAmount(),disc=payDiscAmount(),m=payCtx.method;
+ if(!amt&&!disc)return toast('กรุณากรอกจำนวนเงินที่รับชำระ',true);
  if(s.bal<=0.005){if(!confirm(`${b.parts?'รายการที่เลือก':'รายการนี้'}ชำระครบแล้ว ต้องการบันทึกรับเงินเพิ่มหรือไม่?`))return}
- else if(amt>s.bal+0.005&&!confirm(`ยอดที่รับ ${baht(amt)} บาท มากกว่ายอดคงค้าง ${baht(s.bal)} บาท\nต้องการบันทึกต่อหรือไม่?`))return;
+ else if(amt+disc>s.bal+0.005&&!confirm(`ยอดที่รับ ${baht(amt+disc)} บาท (รวมส่วนลด) มากกว่ายอดคงค้าง ${baht(s.bal)} บาท\nต้องการบันทึกต่อหรือไม่?`))return;
  let received=amt,change=0,acc=null;
- if(m==='เงินสด'){const gv=$('payGiven').value;if(gv!==''){received=round2(+gv);if(received<amt)return toast('เงินที่รับมาน้อยกว่ายอดชำระ',true);change=round2(received-amt)}}
- else{acc=payAccount();if(!acc&&!confirm('ยังไม่ได้ตั้งค่าบัญชีรับเงิน PromptPay\nบันทึกเป็นเงินโอนโดยไม่ระบุบัญชีหรือไม่?'))return}
+ if(m==='เงินสด'&&amt>0){const gv=$('payGiven').value;if(gv!==''){received=round2(+gv);if(received<amt)return toast('เงินที่รับมาน้อยกว่ายอดชำระ',true);change=round2(received-amt)}}
+ else if(m==='เงินโอน'&&amt>0){acc=payAccount();if(!acc&&!confirm('ยังไม่ได้ตั้งค่าบัญชีรับเงิน PromptPay\nบันทึกเป็นเงินโอนโดยไม่ระบุบัญชีหรือไม่?'))return}
  // ชำระรวมหลายรายการ: ตัดยอดค้างจากรายการเก่าสุดก่อน
  const parts=b.parts||[b],pm=payMap(),batch=parts.length>1?'B'+Date.now().toString(36).toUpperCase():'',date=nowStr(),note=$('payNote').value.trim(),recs=[];
- let rem=amt,id=nextId(payments);
+ let rem=round2(amt+disc),dRem=disc,id=nextId(payments);
  parts.forEach((x,i)=>{const last=i===parts.length-1,a=round2(last?rem:Math.min(rem,Math.max(0,payStatus(x,pm).bal)));if(a<=0.004)return;rem=round2(rem-a);
-  recs.push({id:id++,date,ref:x.ref,refType:x.typeLabel,patient:x.code||'',payer:x.who||'',method:m,amount:a,received:a,change:0,account:acc?`${acc.name} · ${ppMask(acc.type,acc.number)}`:'',note,batch})});
+  const dd=round2(Math.min(dRem,a));dRem=round2(dRem-dd);const ca=round2(a-dd);
+  recs.push({id:id++,date,ref:x.ref,refType:x.typeLabel,patient:x.code||'',payer:x.who||'',method:m,amount:ca,received:ca,change:0,account:acc?`${acc.name} · ${ppMask(acc.type,acc.number)}`:'',note,batch,...(dd>0?{discount:dd}:{})})});
  if(!recs.length)return toast('ไม่มียอดที่ต้องบันทึก',true);
  const lr=recs[recs.length-1];lr.received=round2(lr.amount+change);lr.change=change;
  if(recs.length===1)lr.batch='';
  payments.unshift(...recs.reverse());payCtx=null;
  if(parts.length>1)paySel.clear();
  persist();renderAll();closeModal();
- if(dispOn())dispSend({type:'paid',amountText:fmtTHB(amt),method:m,change:change?fmtTHB(change):''});
- toast(`บันทึกรับ${m} ${baht(amt)} บาทแล้ว${recs.length>1?` (${recs.length} รายการ)`:''}${change?` · เงินทอน ${baht(change)} บาท`:''}`);autoSave();
+ if(dispOn())dispSend({type:'paid',amountText:fmtTHB(amt||disc),method:m,change:change?fmtTHB(change):''});
+ toast(`${amt?`บันทึกรับ${m} ${baht(amt)} บาทแล้ว`:'บันทึกปิดยอดด้วยส่วนลดแล้ว'}${disc?` · ส่วนลด ${baht(disc)} บาท`:''}${recs.length>1?` (${recs.length} รายการ)`:''}${change?` · เงินทอน ${baht(change)} บาท`:''}`);autoSave();
 }
 
 /* ---------- แสดงรายการบนจอลูกค้า ---------- */
@@ -7698,7 +7751,7 @@ function confirmDeleteVisit(id){
  const vcIds=new Set(vc.map(x=>x.id)),aps=appointments.filter(x=>vcIds.has(x.vaccineId));
  const txRows=tx.filter(t=>String(t.note||'').endsWith('| '+v.visitNo));
  const snap=JSON.parse(JSON.stringify({visit:v,patient:p?{id:p.id,patientId:p.patientId,animal:p.animal,owner:p.owner}:null,meds:ml,fees:fs,payments:pays,vaccines:vc,appointments:aps,stockTx:txRows,labsUnlinked:ls.map(o=>({uid:o.uid,labNo:o.labNo,items:(o.items||[]).map(i=>i.name)}))}));
- ml.forEach(r=>{const m=meds.find(x=>x.name===r.medicine);if(m)returnStock(m,+r.qty)});
+ ml.forEach(r=>{const m=findMedOf(r);if(m)returnStock(m,+r.qty)});
  const gone=new Set(ml.map(r=>r.uid).filter(Boolean));
  treatments=treatments.filter(r=>!ml.includes(r));dispenses=dispenses.filter(r=>!ml.includes(r));
  tx=tx.filter(t=>!txRows.includes(t));fees=fees.filter(f=>f.visitId!==id);
@@ -8164,7 +8217,7 @@ function missingVacRecords(year){
  const out=[];
  [...treatments,...dispenses].forEach(r=>{
   if(!r.patientId||String(r.date).slice(0,4)!==year)return;
-  const m=meds.find(x=>x.name===r.medicine);if(!m||!isVaccine(m))return;
+  const m=findMedOf(r);if(!m||!isVaccine(m))return;
   const d=String(r.date).slice(0,10);
   if(vaccines.some(v=>v.patientId===r.patientId&&v.vaccine===r.medicine&&String(v.date).slice(0,10)===d))return;
   if(out.some(o=>o.patientId===r.patientId&&o.vaccine===r.medicine&&o.date===d))return;
@@ -9097,7 +9150,7 @@ function ownerMergeApply(merge){
 /* ================= v2.14.4 · ติดตั้งในคอมและอัปเดตอัตโนมัติจาก GitHub Pages =================
    - sw.js : เปิดโปรแกรมแล้วดึงเวอร์ชันล่าสุดก่อนเสมอ · ไม่มีเน็ตก็เปิดจากสำเนาในเครื่อง
    - ระหว่างเปิดค้างไว้ จะตรวจเวอร์ชันใหม่ทุก 20 นาที และเมื่อกลับมาที่หน้าต่างโปรแกรม แล้วขึ้นแถบแจ้งให้กดอัปเดต */
-const APP_VER='2.16.0';
+const APP_VER='2.16.1';
 (()=>{
  if(!/^https?:$/.test(location.protocol))return;
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
