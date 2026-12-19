@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VP Vet Clinic Management System · v2.16.1</title>
+<title>VP Vet Clinic Management System · v2.16.2</title>
 <style>
 /* ฟอนต์เอกสาร: ตัวไทยใช้ TH SarabunPSK ในเครื่อง ส่วนตัวเลข/อังกฤษใช้ Sarabun ที่ฝังในโปรแกรม (ย่อขนาดให้เท่า PSK) เพื่อให้พิมพ์เป็นเลขอารบิกเสมอ */
 @font-face{font-family:'VP Doc Thai';src:local('TH SarabunPSK'),local('THSarabunPSK'),local('TH Sarabun PSK'),local('TH Sarabun New'),local('THSarabunNew');font-weight:400;unicode-range:U+0E00-0E7F,U+200B-200D,U+25CC}
@@ -754,7 +754,7 @@ label:has(#vTempMsg){position:relative}label:has(#vTempMsg span){margin-bottom:2
 </style>
 </head>
 <body>
-<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.16.1</small></div></div>
+<header><div class="brand"><img class="logo" alt="โลโก้สถานพยาบาล" hidden><div><h1 id="clinicTitle">VP Vet Management</h1><small>ระบบจัดการประวัติการรักษาและคลังยา • v2.16.2</small></div></div>
 <div class="tools"><div class="save-box"><div class="filestatus" id="fileStatus"></div>
 <button class="btn save" id="saveBtn" onclick="saveData()" title="บันทึกข้อมูล (Ctrl+S)">💾 บันทึกข้อมูล</button></div>
 </div>
@@ -3934,10 +3934,16 @@ function todayKey(){return fmtDate(new Date(),false)}
 function visitMeds(id){return [...treatments.filter(t=>t.visitId===id),...dispenses.filter(d=>d.visitId===id)]}
 // รายได้ต่อวัน: การรักษา (รวมยา+ค่าบริการ) · จ่ายยาที่ไม่ผูกการรักษา · ขายยา
 function incomeByDay(){
- const g={},day=d=>String(d||'').slice(0,10),add=(k,f,v)=>{if(!k)return;(g[k]=g[k]||{visit:0,other:0,sale:0,nVisit:0,nSale:new Set()});g[k][f]+=v};
+ const g={},day=d=>String(d||'').slice(0,10),add=(k,f,v)=>{if(!k)return;(g[k]=g[k]||{visit:0,other:0,sale:0,disc:0,nVisit:0,nSale:new Set()});g[k][f]+=v};
  visits.forEach(v=>{const k=day(v.date);if(!k)return;add(k,'visit',visitTotal(v.id));g[k].nVisit++});
- dispenses.forEach(d=>{if(d.visitId)return;if(isSale(d)){const k=day(d.date);if(!k)return;add(k,'sale',lineAmount(d));g[k].nSale.add(d.visitNo||d.date)}else add(day(d.date),'other',lineAmount(d))});
- treatments.forEach(t=>{if(!t.visitId)add(day(t.date),'other',lineAmount(t))});
+ const bd=(r,src)=>{const x=+r.saleDiscount||0;if(x>0){add(day(r.date),src,-x);add(day(r.date),'disc',x)}};   // ส่วนลดตอนขาย/จ่ายยา หักจากรายได้ทันที
+ dispenses.forEach(d=>{if(d.visitId)return;if(isSale(d)){const k=day(d.date);if(!k)return;add(k,'sale',lineAmount(d));g[k].nSale.add(d.visitNo||d.date);bd(d,'sale')}else{add(day(d.date),'other',lineAmount(d));bd(d,'other')}});
+ treatments.forEach(t=>{if(!t.visitId){add(day(t.date),'other',lineAmount(t));bd(t,'other')}});
+ // ส่วนลดตอนรับเงิน: หักจากรายได้ของวันที่ออกบิลนั้น เพื่อให้ "ค่ารักษาที่เรียกเก็บ" = เงินที่ได้รับ + ยอดค้างชำระ
+ payments.forEach(p=>{const x=+p.discount||0;if(!(x>0))return;
+  const v=visits.find(y=>y.visitNo===p.ref),sd=!v&&dispenses.find(d=>isSale(d)&&d.visitNo===p.ref);
+  const k=v?day(v.date):sd?day(sd.date):day(p.date),src=v?'visit':sd?'sale':'other';
+  add(k,src,-x);add(k,'disc',x)});
  labs.forEach(o=>{if(o.selfBill)add(day(o.date),'other',labTotal(o))});   // ค่าตรวจแลปที่ไม่รวมในค่ารักษา
  return g;
 }
@@ -3952,12 +3958,12 @@ function renderToday(){
  const vs=visits.filter(v=>String(v.date).slice(0,10)===todayKey()).map(v=>({t:String(v.date),v}));
  const ss=todaySales().map(items=>({t:String(items[0].date),sale:items}));
  const rows=[...vs,...ss].sort((a,b)=>b.t.localeCompare(a.t));
- const inc=incomeByDay()[todayKey()]||{visit:0,other:0,sale:0};
+ const inc=incomeByDay()[todayKey()]||{visit:0,other:0,sale:0,disc:0};
  const tot=inc.visit+inc.other+inc.sale, pm=payMap();
  el.innerHTML=`<div class="topline"><h3 style="margin:0">การรักษาวันนี้ (${vs.length})${ss.length?` · ขายยา ${ss.length} รายการ`:''}</h3>
-  <div class="inc-today"><span>รายได้วันนี้</span><b>${baht(tot)} ฿</b><small>การรักษา ${baht(inc.visit)} · ขายยา ${baht(inc.sale)}${inc.other?` · จ่ายยาอื่น ${baht(inc.other)}`:''}</small></div></div>`+(rows.length?
+  <div class="inc-today"><span>รายได้วันนี้</span><b>${baht(tot)} ฿</b><small>การรักษา ${baht(inc.visit)} · ขายยา ${baht(inc.sale)}${inc.other?` · จ่ายยาอื่น ${baht(inc.other)}`:''}${inc.disc?` · (หักส่วนลดแล้ว ${baht(inc.disc)})`:''}</small></div></div>`+(rows.length?
   `<table style="margin-top:10px"><tr><th>เวลา</th><th>ผู้ป่วย / ผู้ซื้อ</th><th>การวินิจฉัย / รายการ</th><th>ยาที่ใช้</th><th class="money">ยอดเงิน</th><th></th></tr>${rows.map(x=>{
-   if(x.sale){const it=x.sale,d0=it[0],sum=it.reduce((a,d)=>a+lineAmount(d),0);
+   if(x.sale){const it=x.sale,d0=it[0],sum=round2(it.reduce((a,d)=>a+lineAmount(d)-(+d.saleDiscount||0),0));
     return `<tr class="today-row sale-row"><td>${esc(x.t.slice(11)||'-')}</td><td><span class="pname">🛒 ${esc(d0.animal||'ลูกค้าทั่วไป')}</span><span class="pcode">${esc(d0.visitNo||'')} · ขายยา</span></td><td>${esc(it.map(d=>d.medicine).join(', '))}</td><td>${it.length} รายการ</td><td class="money">${baht(sum)}${todayPay(d0.visitNo,sum,pm).badge}</td><td class="actions">${todayPay(d0.visitNo,sum,pm).btn}<button class="btn secondary" onclick="showPage('dispense');$('dhSearch').value='${esc(d0.visitNo||'')}';renderDispenseHistory()">ดูรายการ</button></td></tr>`}
    const v=x.v,p=getPatient(v.patientId),n=visitMeds(v.id).length;
    return `<tr class="today-row"><td>${esc(x.t.slice(11)||'-')}</td><td><button class="pname-btn" onclick="openCare(${v.patientId})" title="เปิดหน้าการรักษาของ ${esc(p?.animal||'')}"><span class="pname">${esc(p?.animal||'-')}</span><span class="pcode">${esc(p?.patientId||'')}</span></button></td><td>${esc(v.diagnosis)}</td><td>${n} รายการ</td><td class="money">${baht(visitTotal(v.id))}${todayPay(v.visitNo,visitTotal(v.id),pm).badge}</td><td class="actions">${todayPay(v.visitNo,visitTotal(v.id),pm).btn}<button class="btn secondary" onclick="openCare(${v.patientId},${v.id})">✏️ แก้ไขการรักษาครั้งนี้</button></td></tr>`}).join('')}</table>`
@@ -3968,12 +3974,12 @@ function renderToday(){
 const INC_SRC=[['visit','การรักษา','var(--inc-1)'],['sale','ขายยา','var(--inc-2)'],['other','จ่ายยาอื่น','var(--inc-3)']];
 const INC_SRC_PAID=[['cash','เงินสด','var(--inc-1)'],['transfer','เงินโอน','var(--inc-3)']];
 function incSrc(){return incState.src==='paid'?INC_SRC_PAID:INC_SRC}
-function paidByDay(){const g={};payments.forEach(p=>{const k=String(p.date||'').slice(0,10);if(!k)return;const o=g[k]=g[k]||{cash:0,transfer:0};o[p.method==='เงินโอน'?'transfer':'cash']+=+p.amount||0});return g}
+function paidByDay(){const g={};payments.forEach(p=>{const k=String(p.date||'').slice(0,10);if(!k)return;const o=g[k]=g[k]||{cash:0,transfer:0,disc:0};o[p.method==='เงินโอน'?'transfer':'cash']+=+p.amount||0;o.disc+=+p.discount||0});return g}
 const incState={src:'bill',mode:'day',month:'',year:'',cmp:false,cmpMonth:'',cmpYear:''};
 function ymOf(d){return fmtDate(d,false).slice(0,7)}
 function shiftYM(ym,n){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return ymOf(d)}
 function thMonthLabel(ym){const [y,m]=ym.split('-').map(Number);return `${TH_MONTHS[m-1]} ${y+543}`}
-function sumRange(g,from,to){const S=incSrc(),o={};S.forEach(([f])=>o[f]=0);Object.entries(g).forEach(([k,x])=>{if(k>=from&&k<=to)S.forEach(([f])=>o[f]+=+x[f]||0)});o.total=S.reduce((a,[f])=>a+o[f],0);return o}
+function sumRange(g,from,to){const S=incSrc(),o={disc:0};S.forEach(([f])=>o[f]=0);Object.entries(g).forEach(([k,x])=>{if(k>=from&&k<=to){S.forEach(([f])=>o[f]+=+x[f]||0);o.disc+=+x.disc||0}});o.total=S.reduce((a,[f])=>a+o[f],0);return o}
 // แบ่งช่วงตามมุมมอง: รายวันในเดือน · สัปดาห์ในเดือน (1–7, 8–14, 15–21, 22–28, 29–สิ้นเดือน) · เดือนในปี
 function incBuckets(mode,key){
  if(mode==='month'){const y=+key;return TH_SHORT.map((t,i)=>{const m=String(i+1).padStart(2,'0'),last=new Date(y,i+1,0).getDate();return {label:t,full:`${TH_MONTHS[i]} ${y+543}`,from:`${y}-${m}-01`,to:`${y}-${m}-${String(last).padStart(2,'0')}`}})}
@@ -4000,7 +4006,7 @@ function renderIncomeTab(){
  root.innerHTML=k.map(([t,c,p,pl])=>{const diff=c.total-p.total;return `<div class="inc-kpi"><span class="kpi-t">${t}</span><b>${baht(c.total)} ฿</b>
   <span class="kpi-sub">${S.filter(([f],i)=>i<2||c[f]).map(([f,t])=>`${t} ${baht(c[f])}`).join(' · ')}</span>
   <span class="kpi-cmp">${p.total||c.total?`${diff>=0?'▲':'▼'} ${baht(Math.abs(diff))} เทียบ${pl}`:'ยังไม่มีข้อมูล'}</span></div>`}).join('');
- if($('incDesc'))$('incDesc').textContent=incState.src==='paid'?'เงินที่ได้รับจากเมนูการรับเงิน แยกเงินสดและเงินโอน (PromptPay)':'รายได้จากการรักษา การขายยา และการจ่ายยาที่ไม่ผูกกับการรักษา · ยอดตามราคาที่บันทึกในโปรแกรม';
+ if($('incDesc'))$('incDesc').textContent=incState.src==='paid'?'เงินที่ได้รับจริงจากเมนูการรับเงิน แยกเงินสดและเงินโอน (PromptPay) · ไม่รวมส่วนลดและยอดที่ยังค้างชำระ':'ยอดค่ารักษา/ค่ายาที่เรียกเก็บ หลังหักส่วนลดแล้ว (ยังไม่สนว่าลูกค้าจ่ายแล้วหรือยัง) · ค่ารักษาที่เรียกเก็บ = เงินที่ได้รับ + ยอดค้างชำระ';
  const nt=$('incNote');if(nt){if(incState.src==='paid'){const pm=payMap(),due=allBills().map(b=>payStatus(b,pm)).filter(x=>x.bal>0.005);
   nt.innerHTML=`<div class="inc-due">ยอดค้างชำระทั้งหมด <b>${baht(due.reduce((a,x)=>a+x.bal,0))} บาท</b> (${due.length} รายการ)<button class="btn secondary" onclick="showPage('payments')">💵 ไปหน้าการรับเงิน</button></div>`}else nt.innerHTML=''}
  // ตัวเลือกมุมมอง
@@ -4017,6 +4023,7 @@ function renderIncomeTab(){
  const C=incState.cmp?incBuckets(incState.mode,ckey).map(b=>({...b,...sumRange(g,b.from,b.to)})):null;
  const name=isM?`ปี ${+key+543}`:thMonthLabel(key), cname=C?(isM?`ปี ${+ckey+543}`:thMonthLabel(ckey)):'';
  $('incChart').innerHTML=incChartSVG(B,C,name,cname);
+ {const dsum=round2(B.reduce((a,b)=>a+(b.disc||0),0));const nt2=$('incNote');if(nt2){const extra=dsum>0?`<div class="inc-due" style="background:#eef6f9;color:#134">🏷️ ส่วนลดที่ให้ลูกค้า ${esc(name)} รวม <b>${baht(dsum)} บาท</b> ${incState.src==='paid'?'(ไม่นับเป็นเงินที่ได้รับ)':'(หักออกจากรายได้ด้านล่างแล้ว)'}</div>`:'';nt2.innerHTML=(nt2.innerHTML||'')+extra}}
  // ตาราง
  const tot=o=>o.reduce((a,b)=>a+b.total,0);
  $('incTableTitle').textContent=`📋 รายละเอียด${{day:'รายวัน',week:'รายสัปดาห์',month:'รายเดือน'}[incState.mode]} · ${name}${C?' เทียบ '+cname:''}`;
@@ -4069,7 +4076,7 @@ function incTip(e){
 function renderIncome(){
  const el=$('dailyIncome');if(!el)return;
  const days=+($('incDays')?.value||14), g=incomeByDay(), rows=[];
- for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const k=fmtDate(d,false),x=g[k]||{visit:0,other:0,sale:0,nVisit:0,nSale:new Set()};rows.push([k,x])}
+ for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const k=fmtDate(d,false),x=g[k]||{visit:0,other:0,sale:0,disc:0,nVisit:0,nSale:new Set()};rows.push([k,x])}
  const sum=f=>rows.reduce((a,[,x])=>a+x[f],0), T=sum('visit')+sum('other')+sum('sale');
  el.innerHTML=`<div class="topline"><div class="muted">รวม ${days} วัน <b style="color:var(--ink);font-size:16px">${baht(T)} บาท</b> · การรักษา ${baht(sum('visit'))} · ขายยา ${baht(sum('sale'))} · จ่ายยาอื่น ${baht(sum('other'))}</div>
  <label style="display:flex;align-items:center;gap:6px;margin:0">ช่วง<select id="incDays" onchange="renderIncome()" style="width:auto;margin:0">${[7,14,30,90].map(n=>`<option ${n===days?'selected':''} value="${n}">${n} วัน</option>`).join('')}</select></label></div>
@@ -9150,7 +9157,7 @@ function ownerMergeApply(merge){
 /* ================= v2.14.4 · ติดตั้งในคอมและอัปเดตอัตโนมัติจาก GitHub Pages =================
    - sw.js : เปิดโปรแกรมแล้วดึงเวอร์ชันล่าสุดก่อนเสมอ · ไม่มีเน็ตก็เปิดจากสำเนาในเครื่อง
    - ระหว่างเปิดค้างไว้ จะตรวจเวอร์ชันใหม่ทุก 20 นาที และเมื่อกลับมาที่หน้าต่างโปรแกรม แล้วขึ้นแถบแจ้งให้กดอัปเดต */
-const APP_VER='2.16.1';
+const APP_VER='2.16.2';
 (()=>{
  if(!/^https?:$/.test(location.protocol))return;
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
